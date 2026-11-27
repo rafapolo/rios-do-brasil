@@ -2087,6 +2087,12 @@
     keyboard: false,
     clickTolerance: 3, dragRotate: false, touchPitch: false, pitchWithRotate: true,
     transformCameraUpdate: prender,
+    /* Teto do cache de ladrilhos de cada fonte. O padrão da biblioteca é pelo tamanho da tela (150
+       ladrilhos no terreno e no sombreamento, cada um com a altitude e a textura): o tour inteiro
+       guardava centenas. O teto vale só para os que saíram da tela (os à vista ficam sempre): 40 é um
+       passo para trás. Medido: 12 não baixou o pico (refazer ladrilho também gera lixo) e faria o
+       satélite voltar à rede ao rever um lugar. */
+    maxTileCacheSize: 40,
   });
   const canvasMapa = map.getCanvas();
   canvasMapa.id = 'cv';
@@ -2203,7 +2209,7 @@
      CPU e GPU nunca discordam. Fora do mosaico vale a grade. */
   const FINO_URL = 'https://elevation-tiles-prod.s3.amazonaws.com/terrarium/';
   const FINO_ZMIN = 10, FINO_ZMAX = 12, FINO_LADO = 8, FINO_PX = 256;
-  const FINO = { cache: new Map(), prontos: new Map(), atlas: null, z: 0, x0: 0, y0: 0, ver: 0, gera: 0, sujo: false, tex: null, verTex: -1, gl: null };
+  const FINO = { cache: new Map(), prontos: new Map(), pool: [], atlas: null, z: 0, x0: 0, y0: 0, ver: 0, gera: 0, sujo: false, tex: null, verTex: -1, gl: null };
   function pedeFino(z, x, y) {
     const k = z + '/' + x + '/' + y;
     if (FINO.cache.has(k)) return FINO.cache.get(k);
@@ -2213,12 +2219,19 @@
         const r = await fetch(FINO_URL + k + '.png', { mode: 'cors', credentials: 'omit' });
         if (!r.ok) return null;
         const bm = await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
-        const cv = document.createElement('canvas');
-        cv.width = cv.height = FINO_PX;
-        const cx = cv.getContext('2d', { willReadFrequently: true });
+        // daqui ao fim é síncrono: um canvas e uma matriz de trabalho servem a todos os ladrilhos
+        if (!FINO.cx) {
+          const cv = document.createElement('canvas');
+          cv.width = cv.height = FINO_PX;
+          FINO.cx = cv.getContext('2d', { willReadFrequently: true });
+          FINO.cru = new Float32Array(FINO_PX * FINO_PX);
+        }
+        const cx = FINO.cx;
+        cx.clearRect(0, 0, FINO_PX, FINO_PX);
         cx.drawImage(bm, 0, 0);
+        bm.close();                      // o bitmap decodificado sai já, sem esperar o coletor
         const d = cx.getImageData(0, 0, FINO_PX, FINO_PX).data, N = FINO_PX;
-        const cru = new Float32Array(N * N), h = new Float32Array(N * N);
+        const cru = FINO.cru, h = new Float32Array(N * N);
         for (let i = 0; i < cru.length; i++) cru[i] = d[4 * i] * 256 + d[4 * i + 1] + d[4 * i + 2] / 256 - 32768;
         /* A AWS reamostrou com oscilação: no mar junto à costa sobram pixels soltos de 2 a 4 km
            (o z10 da Barra da Tijuca tem um de 2.948 m, o z11 um de 4.109 m), que viravam agulhas
@@ -2247,7 +2260,8 @@
       } catch (e) { return null; }
     })();
     FINO.cache.set(k, pr);
-    if (FINO.cache.size > 400) {
+    // dois mosaicos de 8 × 8 e uma folga: o tour visitava 260 ladrilhos e guardava todos (65 MB)
+    if (FINO.cache.size > 160) {
       const velho = FINO.cache.keys().next().value;
       FINO.cache.delete(velho); FINO.prontos.delete(velho);
     }
@@ -2275,6 +2289,8 @@
     const z = Math.min(FINO_ZMAX, Math.floor(map.getZoom()));
     if (!REL.ativo || z < FINO_ZMIN) {
       if (FINO.atlas) { FINO.atlas = null; FINO.gera++; FINO.ver++; map.triggerRepaint(); }
+      // sem relevo, os mosaicos e os ladrilhos finos não voltam tão cedo (a rede tem cache próprio)
+      if (!REL.ativo) { FINO.pool.length = 0; FINO.cache.clear(); FINO.prontos.clear(); FINO.cx = null; FINO.cru = null; }
       return;
     }
     const c = map.getCenter(), n = 2 ** z, M = FINO_LADO / 2;
@@ -2285,7 +2301,10 @@
         Math.abs(cx - FINO.x0 - M) <= 1 && Math.abs(cy - FINO.y0 - M) <= 1) return;
     const velho = FINO.atlas && FINO.z === z ? { A: FINO.atlas, x0: FINO.x0, y0: FINO.y0 } : null;
     const L = FINO_LADO * FINO_PX;
-    Object.assign(FINO, { z, x0, y0, atlas: new Float32Array(L * L) });
+    /* dois mosaicos de 16 MB que se revezam: um Float32Array novo a cada recentrada (várias por voo)
+       ficava esperando o coletor, fora do heap do JS */
+    const livre = FINO.pool.find(a => a !== (velho && velho.A)) || (FINO.pool.push(new Float32Array(L * L)), FINO.pool[FINO.pool.length - 1]);
+    Object.assign(FINO, { z, x0, y0, atlas: livre });
     const vez = ++FINO.gera;
     FINO.ver++;
     for (let j = 0; j < FINO_LADO; j++) for (let i = 0; i < FINO_LADO; i++) {
@@ -2330,48 +2349,50 @@
     for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
     return c >>> 0;
   });
+  /* Uma alocação por ladrilho: o PNG é escrito direto no buffer final (assinatura, IHDR, IDAT com os
+     blocos "stored", IEND). Antes eram cinco cópias de ~200 kB por ladrilho, e as duas fontes do
+     relevo pedem o mesmo ladrilho: lixo à espera do coletor, fora do heap do JS. O buffer devolvido
+     é sempre novo porque a biblioteca o transfere ao worker. */
   function pngRGB(w, h, rgb) {
-    const linha = w * 3 + 1, cru = new Uint8Array(linha * h);
-    for (let y = 0; y < h; y++) cru.set(rgb.subarray(y * w * 3, (y + 1) * w * 3), y * linha + 1);
-    const nb = Math.ceil(cru.length / 65535), z = new Uint8Array(2 + cru.length + nb * 5 + 4);
-    z[0] = 0x78; z[1] = 1;
-    let o = 2, a = 1, b = 0;
-    for (let i = 0; i < cru.length; i += 65535) {
-      const n = Math.min(65535, cru.length - i);
-      z[o++] = i + n >= cru.length ? 1 : 0; z[o++] = n & 255; z[o++] = n >> 8; z[o++] = ~n & 255; z[o++] = (~n >> 8) & 255;
-      z.set(cru.subarray(i, i + n), o); o += n;
-    }
-    for (let i = 0; i < cru.length; i++) { a = (a + cru[i]) % 65521; b = (b + a) % 65521; }
-    const ad = ((b << 16) | a) >>> 0;
-    z[o++] = ad >>> 24; z[o++] = (ad >> 16) & 255; z[o++] = (ad >> 8) & 255; z[o++] = ad & 255;
-    const pedacos = [];
-    const pedaco = (tipo, dados) => {
-      const p = new Uint8Array(12 + dados.length), dv = new DataView(p.buffer);
-      dv.setUint32(0, dados.length);
-      for (let k = 0; k < 4; k++) p[4 + k] = tipo.charCodeAt(k);
-      p.set(dados, 8);
-      let c = ~0;
-      for (let k = 4; k < 8 + dados.length; k++) c = TAB_CRC[(c ^ p[k]) & 255] ^ (c >>> 8);
-      dv.setUint32(8 + dados.length, ~c >>> 0);
-      pedacos.push(p);
-    };
-    const ih = new Uint8Array(13), iv = new DataView(ih.buffer);
-    iv.setUint32(0, w); iv.setUint32(4, h); ih[8] = 8; ih[9] = 2;
-    pedaco('IHDR', ih); pedaco('IDAT', z); pedaco('IEND', new Uint8Array(0));
-    const tot = new Uint8Array(8 + pedacos.reduce((s, p) => s + p.length, 0));
+    const linha = w * 3 + 1, ncru = linha * h, nb = Math.ceil(ncru / 65535);
+    const nz = 2 + ncru + nb * 5 + 4;
+    const tot = new Uint8Array(8 + 25 + 12 + nz + 12), dv = new DataView(tot.buffer);
     tot.set([137, 80, 78, 71, 13, 10, 26, 10]);
-    let q = 8;
-    for (const p of pedacos) { tot.set(p, q); q += p.length; }
+    const crc = (de, ate) => { let c = ~0; for (let k = de; k < ate; k++) c = TAB_CRC[(c ^ tot[k]) & 255] ^ (c >>> 8); return ~c >>> 0; };
+    const tipo = (o, t) => { for (let k = 0; k < 4; k++) tot[o + k] = t.charCodeAt(k); };
+    // IHDR
+    dv.setUint32(8, 13); tipo(12, 'IHDR'); dv.setUint32(16, w); dv.setUint32(20, h); tot[24] = 8; tot[25] = 2;
+    dv.setUint32(29, crc(12, 29));
+    // IDAT: zlib com blocos sem compressão, as linhas cruas (filtro 0) escritas direto nele
+    const oi = 33;
+    dv.setUint32(oi, nz); tipo(oi + 4, 'IDAT');
+    let o = oi + 8;
+    tot[o++] = 0x78; tot[o++] = 1;
+    let a = 1, b = 0, feitos = 0, noBloco = 0;
+    for (let y = 0; y < h; y++) for (let x = -1; x < w * 3; x++) {
+      if (noBloco === 0) {
+        const n = Math.min(65535, ncru - feitos);
+        tot[o++] = feitos + n >= ncru ? 1 : 0; tot[o++] = n & 255; tot[o++] = n >> 8; tot[o++] = ~n & 255; tot[o++] = (~n >> 8) & 255;
+        noBloco = n;
+      }
+      const v = x < 0 ? 0 : rgb[y * w * 3 + x];
+      tot[o++] = v; a = (a + v) % 65521; b = (b + a) % 65521; feitos++; noBloco--;
+    }
+    dv.setUint32(o, ((b << 16) | a) >>> 0); o += 4;
+    dv.setUint32(o, crc(oi + 4, o)); o += 4;
+    // IEND
+    dv.setUint32(o, 0); tipo(o + 4, 'IEND'); dv.setUint32(o + 8, crc(o + 4, o + 8));
     return tot.buffer;
   }
   /* a z7 o pixel do ladrilho (~1,2 km) já é mais fino que a grade; do z10 ao FINO_ZMAX o
      ladrilho vem da rede (`pedeFino`) e, se ela falhar, da grade como antes */
   const LADO_DEM = 256, ZMAX_DEM = 7;
+  const RGB_DEM = new Uint8Array(LADO_DEM * LADO_DEM * 3);   // de trabalho: o preenchimento e o pngRGB são síncronos
   async function ladrilhoDem(z, x, y) {
     if (z >= FINO_ZMIN) {
       const h = await pedeFino(z, x, y);
       if (h) {
-        const rgb = new Uint8Array(LADO_DEM * LADO_DEM * 3);
+        const rgb = RGB_DEM;
         for (let k = 0; k < h.length; k++) {
           const v = Math.round((h[k] + 32768) * 256);
           rgb[3 * k] = v >> 16; rgb[3 * k + 1] = (v >> 8) & 255; rgb[3 * k + 2] = v & 255;
@@ -2382,7 +2403,7 @@
     return ladrilhoRelevo(z, x, y);
   }
   function ladrilhoRelevo(z, x, y) {
-    const n = 2 ** z, rgb = new Uint8Array(LADO_DEM * LADO_DEM * 3);
+    const n = 2 ** z, rgb = RGB_DEM;
     for (let j = 0; j < LADO_DEM; j++) {
       const lat = latDeY((y + (j + 0.5) / LADO_DEM) / n);
       for (let i = 0; i < LADO_DEM; i++) {
@@ -3615,6 +3636,33 @@ void main() {
      córrego a ~56 num rio grande, sem o Amazonas virar uma enxurrada. */
   const velPerto = qq => Math.max(14, Math.min(56, 10 * Math.pow(Math.max(qq, 1), 0.15)));
 
+  /* Um caminho reaproveitado de quadro em quadro: moveTo/lineTo como o Path2D, mas os pontos moram
+     num Float32Array que só cresce, e `desenha` os repassa ao contexto. Um Path2D novo por quadro tem
+     o lado JS minúsculo e o nativo (o caminho do Skia) grande: o coletor do V8 quase não roda, e
+     medido no tour a aba passava de 3 GB de caminhos velhos à espera dele (com GC forçado, 0,7 GB). */
+  class Rastro {
+    constructor() { this.xy = new Float32Array(8192); this.mv = new Uint8Array(4096); this.n = 0; }
+    limpa() { this.n = 0; }
+    poe(x, y, m) {
+      if (this.n === this.mv.length) {
+        const xy = new Float32Array(this.xy.length * 2), mv = new Uint8Array(this.mv.length * 2);
+        xy.set(this.xy); mv.set(this.mv); this.xy = xy; this.mv = mv;
+      }
+      this.xy[2 * this.n] = x; this.xy[2 * this.n + 1] = y; this.mv[this.n++] = m;
+    }
+    moveTo(x, y) { this.poe(x, y, 1); }
+    lineTo(x, y) { this.poe(x, y, 0); }
+    desenha(ctx) {
+      if (!this.n) return;
+      const { xy, mv } = this;
+      ctx.beginPath();
+      for (let k = 0; k < this.n; k++) if (mv[k]) ctx.moveTo(xy[2 * k], xy[2 * k + 1]); else ctx.lineTo(xy[2 * k], xy[2 * k + 1]);
+      ctx.stroke();
+    }
+  }
+  const RASTRO_PERTO = FP.secoes.map(() => new Rastro());
+  const RASTRO_LONGE = new Map();    // um por largura (degraus de 1/3 px: poucos)
+
   function fluxoPerto(ctx, z, corte, t, mistura) {
     const g = geometriaPerto(z, corte);
     const { cx, cy, cu, nx, ny } = g;
@@ -3626,7 +3674,7 @@ void main() {
       if (!grupo) return;
       for (let s = 0; s < NS; s++) {
         ctx.globalAlpha = FP.secoes[s] * mistura;
-        ctx.stroke(grupo[s]);
+        grupo[s].desenha(ctx);
       }
     };
     const toque = toqueGrosso ? 3 : 6;
@@ -3638,7 +3686,8 @@ void main() {
       const lwKey = Math.round(lwFaixa * 4);
       if (lwKey !== lwGrupo) {
         solta();
-        grupo = FP.secoes.map(() => new Path2D());
+        grupo = RASTRO_PERTO;
+        for (const r of grupo) r.limpa();
         ctx.lineWidth = lwFaixa; lwGrupo = lwKey;
       }
       const faixas = Math.max(1, Math.min(toque, Math.floor(lwD / 2.4)));
@@ -3690,9 +3739,10 @@ void main() {
     ctx.lineCap = 'butt'; ctx.lineJoin = 'round';
     ctx.globalAlpha = 0.5 * mistura;
     ctx.strokeStyle = COR_FLUXO;
-    // um Path2D por largura: com a vista inclinada a largura varia pela distância,
+    // um caminho por largura: com a vista inclinada a largura varia pela distância,
     // e agrupar por degrau mantém o número de stroke() pequeno
-    const grupos = new Map();
+    const grupos = RASTRO_LONGE;
+    for (const g of grupos.values()) g.limpa();
     let conta = 0;
     for (const i of candidatosFluxo(corte)) {
       const s = perspDe(i);
@@ -3700,15 +3750,16 @@ void main() {
       conta++;
       const lw = Math.max(0.7, Math.round(largura(q[i], z) * 0.5 * s * 3) / 3);
       let g = grupos.get(lw);
-      if (!g) grupos.set(lw, g = new Path2D());
+      if (!g) grupos.set(lw, g = new Rastro());
       traca(g, i);
     }
     for (const [lw, g] of grupos) {
+      if (!g.n) continue;
       ctx.lineWidth = lw;
       const traco = 3 + lw * 1.5, vao = 16 + lw * 5;
       ctx.setLineDash([traco, vao]);
       ctx.lineDashOffset = -fase % (traco + vao);
-      ctx.stroke(g);
+      g.desenha(ctx);
     }
     ctx.setLineDash([]);
     ctx.globalAlpha = 1;
