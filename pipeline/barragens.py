@@ -72,7 +72,7 @@ FORA = {"Projeto", "Planejamento", "Desativada", "Descomissionada",
 # é o do açude, o resgate é mais curto.
 TOL_NOME = {"aneel": 0.03, "snisb": 0.01}
 # Duas hidrelétricas (Aneel e SNISB) a menos disto, no mesmo trecho casado ou no
-# vizinho, são a mesma usina; a camada de pontos desenha só a do SNISB.
+# vizinho, são a mesma usina; a camada de pontos desenha só a do SNISB (e perde o CEG e o dono do SIGEL: ver a ficha).
 TOL_DUP = 0.01
 # Degrau, em km, da distância até a primeira barragem rio abaixo.
 BAR_PASSO = 5
@@ -171,15 +171,30 @@ def main() -> int:
 
     # --- a mesma usina nas duas bases ---
     casadas = df.filter(pl.col("trecho") >= 0)
-    sn = casadas.filter(pl.col("origem") == "snisb")
+    sn = casadas.filter(pl.col("origem") == "snisb").with_row_index("_i")
     hid = sn.filter(pl.col("uso") == "Hidroelétrica")
-    arv_hid = STRtree([Point(x, y) for x, y in zip(hid["lon"], hid["lat"])]) if hid.height else None
-    dup = []
+    hid_i = hid["_i"].to_list()
+    hid_pts = [Point(x, y) for x, y in zip(hid["lon"], hid["lat"])]
+    arv_hid = STRtree(hid_pts) if hid.height else None
+    dup, herda = [], {}
     for r in casadas.filter(pl.col("origem") == "aneel").iter_rows(named=True):
-        perto = arv_hid.query(Point(r["lon"], r["lat"]).buffer(TOL_DUP)) if arv_hid else []
+        p = Point(r["lon"], r["lat"])
+        perto = [int(j) for j in arv_hid.query(p.buffer(TOL_DUP))] if arv_hid else []
         dup.append(len(perto) > 0)
+        if perto:
+            j = min(perto, key=lambda j: hid_pts[j].distance(p))
+            # a usina do SNISB herda o que só o SIGEL sabe: potência, CEG, dono e ano
+            if hid_i[j] not in herda or (r["pot_kw"] or 0) > (herda[hid_i[j]]["pot_kw"] or 0):
+                herda[hid_i[j]] = r
     an = casadas.filter(pl.col("origem") == "aneel").with_columns(pl.Series("dup", dup))
-    print(f"  hidrelétricas da Aneel já no SNISB (< {TOL_DUP}°): {sum(dup)} de {an.height}")
+    print(f"  hidrelétricas da Aneel já no SNISB (< {TOL_DUP}°): {sum(dup)} de {an.height}; "
+          f"{len(herda)} pontos do SNISB herdam potência e CEG")
+    for col in ("pot_kw", "ceg", "dono", "ano_oper", "tipo"):
+        v = sn[col].to_list()
+        for i, r in herda.items():
+            v[i] = r[col]
+        sn = sn.with_columns(pl.Series(col, v, dtype=sn[col].dtype))
+    sn = sn.drop("_i")
     pontos = pl.concat([sn, an.filter(~pl.col("dup")).drop("dup")], how="diagonal_relaxed")
 
     # --- corta a rede ---
@@ -288,6 +303,11 @@ def main() -> int:
         return round(v / 1e6 if v > 1e5 else v, 2)
     saida["cap"] = [cap(v) for v in pontos["cap_hm3"]]
     saida["kw"] = [None if v is None or v != v else int(v) for v in pontos["pot_kw"]]
+    # Das usinas do SIGEL: o CEG (código único da Aneel), o dono e o ano em que
+    # entrou em operação. As barragens do SNISB não têm nenhum dos três.
+    saida["ceg"] = [v or "" for v in pontos["ceg"]]
+    saida["donoTab"], saida["dono"] = tabela("dono")
+    saida["ano"] = [int(v) if v else 0 for v in pontos["ano_oper"]]
     destino = S / "barragens.json"
     destino.write_text(json.dumps(saida, ensure_ascii=False, separators=(",", ":")))
     print(f"-> {destino.name}: {pontos.height} pontos ({destino.stat().st_size / 1e6:.1f} MB)")

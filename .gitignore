@@ -21,3 +21,7 @@ pipeline/rios_brasil.html
 node_modules/
 relevo.json
 relevo.bin
+mineracao_bruto.json
+mineracao.json
+planejadas.json
+planejadas_bruto.json
