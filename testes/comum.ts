@@ -199,11 +199,11 @@ export function copiaSondada(): string {
   if (s.split(ancora).length !== 2) throw new Error("âncora de injeção sumiu do index.html");
   const sonda =
     "  window.__testes = { N, q, areas, comps, fEsg, fInd, fOut, outLoc, OUT_FIN, semDado, medidos, foraBr,\n" +
-    "    RES, ETES, D, nomeIdx, bbox, coords, inicio, paraTela: (x, y) => { lerCamera(); return paraTela(x, y); },\n" +
+    "    RES, ETES, MIN, PLAN, USI, MINB, PLANB, BARRB, D, nomeIdx, bbox, coords, inicio, paraTela: (x, y) => { lerCamera(); return paraTela(x, y); },\n" +
     "     TEND, TEND_OK, CORTES_TEND, LIMIARES_TEND,\n" +
     "    TEND_TR, TEND_PCT, TEND_LISTA, TEND_PISO, ordemTend, KM_TEND,\n" +
     "    LIVRE, LIVRE_BRUTO, BAR_JUS, BAR_MONT, LIVRE_CORTES, ordemLivre, BARR,\n" +
-    "    fichaBarragem: (b) => fichaBarragem(b), fichaUsina: (u) => fichaUsina(u), fichaEte: (t) => fichaEte(t),\n" +
+    "    fichaBarragem: (b) => fichaBarragem(b), fichaMineracao: (m) => fichaMineracao(m), fichaPlanejada: (p) => fichaPlanejada(p), fichaUsina: (u) => fichaUsina(u), fichaEte: (t) => fichaEte(t),\n" +
     "    filtraTend: (c) => filtraTend(c), corTend: (p) => corTend(p),\n" +
     "    fichaTrecho: (i) => fichaTrecho(i), fichaEstacao: (e) => fichaEstacao(e),\n" +
     "    aplicaModo: (m) => aplicaModo(m), vista, map, define3D: (on, o) => define3D(on, o), em3D: () => em3D,\n" +

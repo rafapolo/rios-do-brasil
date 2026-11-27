@@ -50,6 +50,13 @@
     --ink-3:    #6f838a;
     --accent:   #eb6834;
     --usina:    #b07800;
+    /* Camadas de infraestrutura. --hidro é a hidrelétrica (cheia em operação, vazada
+       quando só está planejada ou em estudo); violeta porque laranja é a estação,
+       âmbar o reservatório, verde-azulado a ETE e azul a rampa. As quatro --min-*
+       são a classe de risco da barragem de mineração, da emergência declarada à
+       de risco baixo, e a mancha de inundação usa as mesmas. */
+    --hidro:    #6a3fc4;
+    --min-emerg: #c1121f; --min-zero: #e0707a; --min-medio: #c99700; --min-baixo: #7d8f96;
     /* Estação de tratamento. Verde-azulado por eliminação: laranja já é a
        estação fluviométrica, âmbar o reservatório, azul a rampa de vazão e
        amarelo-vermelho a de efluente. Sobra o verde, que ainda por cima é a
@@ -115,6 +122,8 @@
       --ink-3:    #7c8f96;
       --accent:   #f07a49;
       --usina:    #eda100;
+      --hidro:    #b79cff;
+      --min-emerg: #ff5a5f; --min-zero: #ff9aa0; --min-medio: #f2c230; --min-baixo: #8fa2a9;
       --ete:      #35c3b0;
       --ramp-0: #0d366b; --ramp-1: #184f95; --ramp-2: #256abf; --ramp-3: #3987e5;
       --ramp-4: #6da7ec; --ramp-5: #9ec5f4; --ramp-6: #cde2fb;
@@ -154,6 +163,8 @@
     --ink-3:    #7c8f96;
     --accent:   #f07a49;
     --usina:    #eda100;
+    --hidro:    #b79cff;
+    --min-emerg: #ff5a5f; --min-zero: #ff9aa0; --min-medio: #f2c230; --min-baixo: #8fa2a9;
     --ete:      #35c3b0;
     --ramp-0: #0d366b; --ramp-1: #184f95; --ramp-2: #256abf; --ramp-3: #3987e5;
     --ramp-4: #6da7ec; --ramp-5: #9ec5f4; --ramp-6: #cde2fb;
@@ -516,6 +527,19 @@
   .icone.flu { color: var(--ramp-3); background: color-mix(in srgb, var(--ramp-3) 20%, transparent); }
   .icone.ete { color: var(--ete); background: color-mix(in srgb, var(--ete) 18%, transparent); }
   .icone.sat { color: var(--ink-2); background: color-mix(in srgb, var(--ink-2) 16%, transparent); }
+  .icone.min { color: var(--min-emerg); background: color-mix(in srgb, var(--min-emerg) 16%, transparent); }
+  .icone.hid { color: var(--hidro); background: color-mix(in srgb, var(--hidro) 18%, transparent); }
+  /* legenda de uma camada, logo abaixo do interruptor: só existe com ela ligada */
+  .leg-camada {
+    display: flex; flex-wrap: wrap; gap: 3px 12px; margin: -2px 0 6px 34px;
+    font-size: 0.68rem; color: var(--ink-2); line-height: 1.35;
+  }
+  .leg-camada[hidden] { display: none; }
+  .leg-camada i {
+    display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px;
+    vertical-align: -0.5px; background: var(--c, var(--ink-3));
+  }
+  .leg-camada i.vaz { background: none; border: 1.6px solid var(--c); }
   .switch {
     width: 34px; height: 20px; border-radius: 99px; flex: none; position: relative;
     background: color-mix(in srgb, var(--ink-3) 40%, transparent);
@@ -1165,6 +1189,32 @@
         <span class="rotulo">Tratamento de esgoto <b id="nEtes"></b></span>
         <span class="switch"></span>
       </button>
+      <button id="btUsi" class="chave" aria-pressed="false">
+        <span class="icone hid">●</span>
+        <span class="rotulo">Hidrelétricas em operação <b id="nUsi"></b></span>
+        <span class="switch"></span>
+      </button>
+      <button id="btPlan" class="chave" aria-pressed="false">
+        <span class="icone hid">○</span>
+        <span class="rotulo">Hidrelétricas planejadas <b id="nPlan"></b></span>
+        <span class="switch"></span>
+      </button>
+      <div class="leg-camada" id="legPlan" hidden>
+        <span><i class="vaz" style="--c:var(--hidro)"></i>projeto: usina com leilão ou estudo de aproveitamento</span>
+        <span>o tom claro é a área do reservatório</span>
+      </div>
+      <button id="btMin" class="chave" aria-pressed="false">
+        <span class="icone min">◆</span>
+        <span class="rotulo">Barragens de mineração <b id="nMin"></b></span>
+        <span class="switch"></span>
+      </button>
+      <div class="leg-camada" id="legMin" hidden>
+        <span><i style="--c:var(--min-emerg)"></i>em emergência</span>
+        <span><i style="--c:var(--min-zero)"></i>nível 0</span>
+        <span><i style="--c:var(--min-medio)"></i>risco médio</span>
+        <span><i style="--c:var(--min-baixo)"></i>risco baixo</span>
+        <span>a mancha é o rompimento</span>
+      </div>
       <button id="btFluxo" class="chave" aria-pressed="false">
         <span class="icone flu">≈</span>
         <span class="rotulo">Fluxo animado <b id="nFluxo"></b></span>
@@ -1273,7 +1323,7 @@
 
   <div class="metodo">
     <h2>Fontes e tabelas</h2>
-    <p class="nota">13 conjuntos de dados de 8 instituições: ANA, Aneel, MapBiomas, Ministério das Cidades (SNIS), IBGE, Natural Earth, NOAA e EOX.</p>
+    <p class="nota">15 conjuntos de dados de 10 instituições: ANA, Aneel, ANM, EPE, MapBiomas, Ministério das Cidades (SNIS), IBGE, Natural Earth, NOAA e EOX.</p>
     <ul class="fontes">
       <li><b>Rede hidrográfica</b> — Base Hidrográfica Ottocodificada 2017 (1:5.000), ANA, pelo
         SNIRH. <code>BHO2017_5K_TRECHODRENAGEM</code></li>
@@ -1286,7 +1336,15 @@
         <code>br_ana_atlas_esgotos.municipio</code>, <code>br_geobr_mapas.sede_municipal</code></li>
       <li><b>Outorgas</b> — captações e lançamentos vigentes no SNIRH (federais e estaduais).
         <code>br_ana_outorgas.captacoes</code></li>
-      <li><b>Barragens</b> — SNISB, ANA, e empreendimentos hidrelétricos em operação da Aneel.</li>
+      <li><b>Barragens</b> — SNISB, ANA, e as usinas hidrelétricas em operação do SIGEL, Aneel (só as com potência
+        fiscalizada). <code>br_aneel_sigel.usinas_uhe</code>, <code>usinas_pch</code>, <code>usinas_cgh</code></li>
+      <li><b>Barragens de mineração e manchas de inundação</b> — Agência Nacional de Mineração (ANM): as 908 barragens
+        do cadastro nacional e as manchas do cenário de rompimento (as manchas de uma barragem são unidas e
+        simplificadas a ~110 m). <code>br_anm_barragens.barragens</code>, <code>br_anm_barragens.manchas_inundacao</code></li>
+      <li><b>Hidrelétricas planejadas e em estudo</b> — Empresa de Pesquisa Energética (EPE), WebMap: usinas com
+        leilão ou outorga e aproveitamentos em inventário ou viabilidade, com o reservatório desenhado.
+        <code>br_epe_webmap.uhe_planejada</code>, <code>pch_planejada</code>, <code>cgh_planejada</code>,
+        <code>uhes_planejadas</code></li>
       <li><b>Superfície de água</b> (em <a href="series.html">series.html</a>) — MapBiomas, classe 33 por UF, 1985–2021.
         <code>br_mapbiomas_estatisticas.cobertura_uf_classe</code></li>
       <li><b>Perda na distribuição</b> (em <a href="series.html">series.html</a>) — SNIS, índice IN049 por município, 2006–2022.
@@ -1420,6 +1478,8 @@
 <script id="usinas" type="text/plain">/*__RESERV__*/</script>
 <script id="etes" type="text/plain">/*__ETES__*/</script>
 <script id="barragens" type="text/plain">/*__BARRAGENS__*/</script>
+<script id="mineracao" type="text/plain">/*__MINERACAO__*/</script>
+<script id="planejadas" type="text/plain">/*__PLANEJADAS__*/</script>
 <script id="tendencia" type="text/plain">/*__TENDMAPA__*/</script>
 <script id="relevo" type="text/plain">/*__RELEVO__*/</script>
 <script id="relevoMeta" type="application/json">/*__RELEVOMETA__*/</script>
@@ -1508,9 +1568,9 @@
     if (!t || t.startsWith('/*')) return [];
     try { return await carrega(id); } catch { return []; }
   };
-  const [D, RES, ETES, TENDBRUTA, BARRB] = await Promise.all([
+  const [D, RES, ETES, TENDBRUTA, BARRB, MINB, PLANB] = await Promise.all([
     carrega('dados'), carrega('usinas'), opcional('etes'), opcional('tendencia'),
-    opcional('barragens'), carregaMaplibre()]);
+    opcional('barragens'), opcional('mineracao'), opcional('planejadas'), carregaMaplibre()]);
   if (!window.maplibregl) { falha('Não foi possível iniciar o mapa neste navegador.'); return; }
   /* A tendência por estação, do mesmo cálculo que alimenta o series.html:
      Theil-Sen em % da média da própria estação, por década. Camada opcional
@@ -1821,7 +1881,7 @@
 
   const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
   let RAMPA = [], POL = [], OUT = [], TND = [], COR_FLUXO = '', COR_BRILHO = '', COR_UF = '', COR_ACC = '', COR_USINA = '', COR_ETE = '', COR_LEITO = '', COR_TERRA = '', COR_DIVISA = '';
-  let COR_FRIA = '', COR_IND = '', COR_SEM = '', LIV = [], COR_BARR = '';
+  let COR_FRIA = '', COR_IND = '', COR_SEM = '', LIV = [], COR_BARR = '', COR_HIDRO = '', COR_MIN = [];
   // A divergente não é uma família de sete tokens numerados como as outras: os
   // dois lados têm nome próprio de propósito, para ninguém escrever --tend-5 e
   // achar que está pedindo "mais intenso" quando está pedindo "outro sinal".
@@ -1838,6 +1898,8 @@
     COR_FRIA = css('--rede-fria'); COR_IND = css('--pol-ind'); COR_SEM = css('--sem-dado');
     LIV = [0, 1, 2, 3].map(i => css('--livre-' + i));
     COR_BARR = css('--ink');
+    COR_HIDRO = css('--hidro');
+    COR_MIN = ['--min-emerg', '--min-zero', '--min-medio', '--min-baixo'].map(css);
   };
   const cor = v => RAMPA[Math.max(0, Math.min(6, Math.round(t01(v) * 6)))];
   const corPol = v => POL[Math.max(0, Math.min(6, Math.round(p01(v) * 6)))];
@@ -1912,6 +1974,8 @@
   let corteTend = LIMIARES_TEND[0];
   let EST_VIS = D.estacoes;
   let mostrarEtes = false;
+  // as três camadas de infraestrutura (barragens de mineração, hidrelétricas em operação e planejadas)
+  let mostrarMin = false, mostrarUsi = false, mostrarPlan = false;
   // O filtro é por vazão, não por ordem de Strahler: a BHO não mapeia as
   // cabeceiras fora do Brasil, então rios grandes de país vizinho ficam com
   // ordem 1 e sumiriam do mapa junto com os córregos.
@@ -2007,8 +2071,47 @@
     }
   }
   const tabB = (col, k) => { const v = BARRB[col][k]; return v >= 0 ? BARRB[col + 'Tab'][v] : null; };
+  /* Hidrelétricas em operação: as barragens que o SIGEL da Aneel conhece (têm CEG), do
+     SNISB ou só da Aneel. É a mesma lista do modo Rio livre, filtrada. */
+  const USI = BARR.filter(b => BARRB.ceg && BARRB.ceg[b.k]);
+  /* Barragens de mineração da ANM (br_anm_barragens): colunas, como as de cima. A classe é a
+     da cor: 0 emergência (nível >= 1), 1 nível 0, 2 risco médio, 3 o resto. Nível -1 é
+     "sem nível", e não um nível. */
+  const MIN = [];
+  const tabM = (col, k) => { const v = MINB[col][k]; return v >= 0 ? MINB[col + 'Tab'][v] : null; };
+  const classeMin = k => MINB.nivel[k] >= 1 ? 0 : MINB.nivel[k] === 0 ? 1 : tabM('risco', k) === 'Média' ? 2 : 3;
+  if (MINB && MINB.n) {
+    for (let k = 0; k < MINB.n; k++) MIN.push({ lon: MINB.lon[k], lat: MINB.lat[k], k, c: classeMin(k), nome: MINB.nome[k] || 'barragem sem nome' });
+  }
+  /* Hidrelétricas planejadas e em estudo (br_epe_webmap), com o corte que cada uma faria no rio
+     livre de hoje, calculado isolado no planejadas.py. */
+  const PLAN = [];
+  const tabP = (col, k) => { const v = PLANB[col][k]; return v >= 0 ? PLANB[col + 'Tab'][v] : null; };
+  if (PLANB && PLANB.n) {
+    for (let k = 0; k < PLANB.n; k++) PLAN.push({ lon: PLANB.lon[k], lat: PLANB.lat[k], k, i: PLANB.trecho[k], nome: PLANB.nome[k] || 'projeto sem nome' });
+  }
+  /* Polígonos (manchas de inundação e reservatórios planejados) chegam como varint de deltas a
+     1e-4°: [nº de partes, e por parte: índice do ponto, nº de vértices, x0, y0, dx, dy...]. */
+  function aneisDe(s) {
+    const n = varints(s, 0, s.length);
+    let p = 0;
+    const partes = n[p++], porPonto = new Map();
+    for (let j = 0; j < partes; j++) {
+      const k = n[p++], nv = n[p++];
+      let x = n[p++], y = n[p++];
+      const r = [[x / 1e4, y / 1e4]];
+      for (let v = 1; v < nv; v++) { x += n[p++]; y += n[p++]; r.push([x / 1e4, y / 1e4]); }
+      r.push(r[0]);
+      if (!porPonto.has(k)) porPonto.set(k, []);
+      porPonto.get(k).push([r]);
+    }
+    return porPonto;
+  }
+  const geoAreas = (porPonto, props) => ({ type: 'FeatureCollection',
+    features: [...porPonto].map(([k, coordinates]) => ({ type: 'Feature', properties: props(k),
+      geometry: { type: 'MultiPolygon', coordinates } })) });
   let animando = false;
-  let realce = -1, estRealce = null, resRealce = null, eteRealce = null, barRealce = null, fixado = false, selecao = null;
+  let realce = -1, estRealce = null, resRealce = null, eteRealce = null, barRealce = null, minRealce = null, planRealce = null, fixado = false, selecao = null;
 
   // no mobile a faixa recolhida come o rodapé da tela: o enquadramento
   // centraliza no que sobra, não no retângulo inteiro
@@ -2749,7 +2852,7 @@
     '% corre até o mar sem barragem nenhuma. ' +
     (BARRB && BARRB.n
       ? 'São ' + fmt(BARRB.n) + ' barragens desenhadas: o cadastro de segurança do SNISB e as ' +
-        'usinas da Aneel com potência fiscalizada. Outras ' + fmt(BARRB.orfas) + ' estão a mais ' +
+        'usinas do SIGEL da Aneel em operação, com potência fiscalizada. Outras ' + fmt(BARRB.orfas) + ' estão a mais ' +
         'de 550 m de qualquer rio do mapa e não cortam nada aqui — barram córregos que o mapa ' +
         'não desenha, ou ficam fora do leito. '
       : '') +
@@ -3275,8 +3378,8 @@ void main() {
 
   /* Um conjunto de pontos por camada: x, y de mundo, tamanho-base e se é vazado; a
      cor vai em bytes ao lado, porque na tendência cada estação tem a sua. */
-  const CONJ = { est: null, res: null, ete: null, bar: null };
-  const sujoPontos = { est: true, res: true, ete: true, bar: true };
+  const CONJ = { est: null, res: null, ete: null, bar: null, min: null, usi: null, pla: null };
+  const sujoPontos = { est: true, res: true, ete: true, bar: true, min: true, usi: true, pla: true };
   function dadosPontos(lista, tamDe, corDe, ocoDe) {
     const f = new Float32Array(lista.length * 4), c = new Uint8Array(lista.length * 4);
     lista.forEach((o, k) => {
@@ -3294,6 +3397,10 @@ void main() {
     }
     if (k === 'res') return dadosPontos(RES, u => 2.6 + 4 * t01(u.turb || 1), () => rgba(COR_USINA), () => false);
     if (k === 'ete') return dadosPontos(ETES, () => 1, () => rgba(COR_ETE), t => t.status !== 'ativa');
+    // o tamanho de cada marca segue a classe (mineração) ou o porte (hidrelétricas), em escala log
+    if (k === 'min') return dadosPontos(MIN, m => [1.5, 1.25, 1, 0.85][m.c], m => rgba(COR_MIN[m.c]), () => false);
+    if (k === 'usi') return dadosPontos(USI, b => 0.8 + 0.45 * Math.log10((BARRB.kw[b.k] || 0) / 1000 + 1), () => rgba(COR_HIDRO), () => false);
+    if (k === 'pla') return dadosPontos(PLAN, p => 1 + 0.3 * Math.log10((PLANB.kw[p.k] || 0) / 1000 + 1), () => rgba(COR_HIDRO), () => true);
     return dadosPontos(BARR, () => 1, () => rgba(COR_BARR), () => false);
   };
 
@@ -3319,7 +3426,8 @@ void main() {
     },
     render(gl, matriz) {
       if (this.perdido || !this.p) return;
-      const quais = [['est', mostrarEst], ['res', mostrarRes], ['ete', mostrarEtes], ['bar', modo === 'livre' && BARR.length > 0]];
+      const quais = [['est', mostrarEst], ['res', mostrarRes], ['ete', mostrarEtes], ['bar', modo === 'livre' && BARR.length > 0],
+        ['usi', mostrarUsi], ['pla', mostrarPlan], ['min', mostrarMin]];
       if (!quais.some(([, on]) => on)) return;
       const u = this.u, a = this.a, dpx = gl.drawingBufferWidth / (canvasMapa.clientWidth || 1), z = zRel();
       gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
@@ -3342,6 +3450,9 @@ void main() {
         if (k === 'est') { forma = 0; esc = 2 * (modo === 'tendencia' ? Math.min(5, 2.4 + 0.8 * z) : Math.min(4.2, 1.6 + 0.8 * z)); alfa = 0.82; }
         else if (k === 'res') { forma = 1; esc = 1 + 0.18 * Math.log2(Math.max(1, z)); alfa = 0.88; }
         else if (k === 'ete') { forma = 2; esc = Math.min(8.5, 2.9 + 1.15 * z); lw = 1.1; alfa = z > 4 ? 0.9 : 0.62; }
+        else if (k === 'min') { forma = 0; esc = 2 * Math.min(4.5, 1.9 + 0.7 * z); lw = 0.9; alfa = 0.92; }
+        else if (k === 'usi') { forma = 0; esc = 2 * Math.min(3.6, 1.3 + 0.5 * z); lw = 0; alfa = z > 3 ? 0.9 : 0.75; }
+        else if (k === 'pla') { forma = 0; esc = 2 * Math.min(4.2, 1.6 + 0.6 * z); lw = 1.5; alfa = 0.95; }
         else { forma = 1; esc = Math.min(6, 0.9 + 0.55 * z); lw = 0; alfa = z > 4 ? 0.9 : z > 2 ? 0.6 : 0.35; }
         gl.uniform1i(u.uForma, forma); gl.uniform1f(u.uEsc, esc * dpx); gl.uniform1f(u.uMarg, 1.5 * dpx);
         gl.uniform1f(u.uLw, lw * dpx); gl.uniform1f(u.uAlfa, alfa);
@@ -3413,6 +3524,39 @@ void main() {
     map.addLayer(RIOS);
     map.addLayer(PONTOS);
   }
+  /* Manchas de inundação (ANM) e reservatórios planejados (EPE): polígonos de poucas dezenas de
+     milhares de vértices, simplificados no pipeline, como GeoJSON da biblioteca e sob a rede.
+     A fonte só existe com a camada ligada, como o satélite. */
+  const corMancha = () => ['match', ['get', 'c'], 0, COR_MIN[0], 1, COR_MIN[1], 2, COR_MIN[2], COR_MIN[3]];
+  let GEO_MANCHAS = null, GEO_PLANRES = null;
+  function defineManchas(on) {
+    if (!map.getLayer('terra')) return;
+    if (on && !map.getSource('manchas') && MINB && MINB.manchas) {
+      GEO_MANCHAS = GEO_MANCHAS || geoAreas(aneisDe(MINB.manchas), k => ({ c: MIN[k].c }));
+      map.addSource('manchas', { type: 'geojson', data: GEO_MANCHAS, tolerance: 0.3 });
+      map.addLayer({ id: 'manchas', type: 'fill', source: 'manchas',
+                     paint: { 'fill-color': corMancha(), 'fill-opacity': 0.3 } }, 'rios');
+      map.addLayer({ id: 'manchas-borda', type: 'line', source: 'manchas',
+                     paint: { 'line-color': corMancha(), 'line-width': 0.7, 'line-opacity': 0.75 } }, 'rios');
+    }
+    if (!on && map.getSource('manchas')) {
+      map.removeLayer('manchas-borda'); map.removeLayer('manchas'); map.removeSource('manchas');
+    }
+  }
+  function definePlanRes(on) {
+    if (!map.getLayer('terra')) return;
+    if (on && !map.getSource('plan-res') && PLANB && PLANB.res) {
+      GEO_PLANRES = GEO_PLANRES || geoAreas(aneisDe(PLANB.res), () => ({}));
+      map.addSource('plan-res', { type: 'geojson', data: GEO_PLANRES, tolerance: 0.3 });
+      map.addLayer({ id: 'plan-res', type: 'fill', source: 'plan-res',
+                     paint: { 'fill-color': COR_HIDRO, 'fill-opacity': 0.24 } }, 'rios');
+      map.addLayer({ id: 'plan-res-borda', type: 'line', source: 'plan-res',
+                     paint: { 'line-color': COR_HIDRO, 'line-width': 0.8, 'line-opacity': 0.8 } }, 'rios');
+    }
+    if (!on && map.getSource('plan-res')) {
+      map.removeLayer('plan-res-borda'); map.removeLayer('plan-res'); map.removeSource('plan-res');
+    }
+  }
   function coresDoMapa() {
     if (!map.getLayer('terra')) return;
     map.setPaintProperty('fundo', 'background-color', css('--leito'));
@@ -3421,6 +3565,14 @@ void main() {
     map.setPaintProperty('divisas', 'line-color', COR_DIVISA);
     map.setPaintProperty('ufs', 'line-color', COR_UF);
     if (map.getLayer('sombra')) for (const [k, v] of Object.entries(corSombra())) map.setPaintProperty('sombra', k, v);
+    if (map.getLayer('manchas')) {
+      map.setPaintProperty('manchas', 'fill-color', corMancha());
+      map.setPaintProperty('manchas-borda', 'line-color', corMancha());
+    }
+    if (map.getLayer('plan-res')) {
+      map.setPaintProperty('plan-res', 'fill-color', COR_HIDRO);
+      map.setPaintProperty('plan-res-borda', 'line-color', COR_HIDRO);
+    }
   }
 
   /* Satélite: a imagem é uma fonte raster que só existe enquanto a camada está
@@ -3443,6 +3595,10 @@ void main() {
     document.getElementById('nEst').textContent = '(' + D.estacoes.length + ')';
     document.getElementById('nRes').textContent = '(' + RES.length + ')';
     document.getElementById('nEtes').textContent = '(' + ETES.length + ')';
+    for (const [id, n] of [['nUsi', USI.length], ['nPlan', PLAN.length], ['nMin', MIN.length]]) {
+      const el = document.getElementById(id);
+      if (el) el.textContent = '(' + fmt(n) + ')';
+    }
     // conta com o mesmo corte da camada de fluxo, sobre o que está de fato à vista
     lerCamera();
     const corte = Math.max(5, 240 / Math.pow(zRel(), 1.35));
@@ -3847,7 +4003,9 @@ void main() {
     if (estRealce && mostrarEst) anel(estRealce, COR_ACC, 8);
     if (resRealce && mostrarRes) anel(resRealce, COR_USINA, 11);
     if (eteRealce && mostrarEtes) anel(eteRealce, COR_ETE, 10);
-    if (barRealce && modo === 'livre') anel(barRealce, COR_BARR, 8);
+    if (barRealce && (modo === 'livre' || mostrarUsi)) anel(barRealce, modo === 'livre' ? COR_BARR : COR_HIDRO, 8);
+    if (minRealce && mostrarMin) anel(minRealce, COR_MIN[minRealce.c], 9);
+    if (planRealce && mostrarPlan) anel(planRealce, COR_HIDRO, 10);
     if (lugarTour) {
       const [sx, sy] = paraTela(projX(lugarTour.lon), merc(lugarTour.lat));
       if (sx === sx) {
@@ -4200,6 +4358,9 @@ void main() {
       (alt != null ? linha('Altura', fmt(alt, 1) + ' m') : '') +
       (cap != null ? linha('Reservatório', fmt(cap, cap < 10 ? 2 : 0) + ' hm³') : '') +
       (kw != null ? linha('Potência fiscalizada', fmt(kw / 1000, kw < 1e4 ? 1 : 0) + ' MW') : '') +
+      (BARRB.ceg && BARRB.ceg[k] ? linha('CEG (Aneel)', BARRB.ceg[k]) : '') +
+      (tabB('dono', k) ? linha('Proprietário', tabB('dono', k)) : '') +
+      (BARRB.ano && BARRB.ano[k] ? linha('Em operação desde', String(BARRB.ano[k])) : '') +
       (onde ? linha('Município', onde) : '') +
       (LIVRE ? linha('Rio livre acima dela', fmt(LIVRE[b.i]) + ' km') : '') +
       (BAR_MONT && BAR_MONT[b.i] > 1 ? linha('Outras barragens rio acima', fmt(BAR_MONT[b.i] - 1)) : '') +
@@ -4208,6 +4369,76 @@ void main() {
         : semClasse
           ? '<div class="selo">sem classificação de risco no SNISB</div>'
           : linha('Categoria de risco', risco) + (dano ? linha('Dano potencial', dano) : ''));
+  }
+
+  /* Barragem de mineração (ANM). Nível de emergência -1 é "sem nível" e não aparece; o nível
+     0 e o >= 1 aparecem como frase. A volume e a altura vêm sem unidade declarada na fonte: a
+     altura é lida em metros e o volume em m³ (a maior do cadastro, a Eustáquio, tem 519 hm³),
+     e a ficha o chama de "declarado". A mancha é a união de todas as manchas do cadastro para
+     esta barragem; o rio dentro dela é medido sobre a rede desenhada. */
+  const rotuloMin = k => {
+    const n = MINB.nivel[k];
+    return n >= 1 ? 'em emergência · nível ' + n : 'risco ' + (tabM('risco', k) || 'sem classe').toLowerCase()
+      + (n === 0 ? ' · nível de emergência 0' : '');
+  };
+  function fichaMineracao(m) {
+    const k = m.k, n = MINB.nivel[k], alt = MINB.alt[k], vol = MINB.vol[k];
+    const area = MINB.area[k], kmRio = MINB.kmRio[k], prin = MINB.rioPrin[k];
+    const onde = [MINB.mun[k], tabM('uf', k)].filter(Boolean).join(' · ');
+    fichaEl.className = 'cartao ficha';
+    fichaEl.innerHTML =
+      '<div class="tipo mineracao" style="color:' + COR_MIN[m.c] + '">barragem de mineração · ' +
+        (tabM('situacao', k) || 'situação não informada').toLowerCase() + '</div>' +
+      '<div class="nome">' + m.nome + '</div>' +
+      (MINB.empresa[k] ? linha('Empresa', MINB.empresa[k]) : '') +
+      (tabM('minerio', k) ? linha('Minério', tabM('minerio', k)) : '') +
+      (onde ? linha('Município', onde) : '') +
+      (tabM('metodo', k) ? linha('Método construtivo', tabM('metodo', k)) : '') +
+      (alt != null ? linha('Altura', fmt(alt, 1) + ' m') : '') +
+      (vol != null ? linha('Volume declarado', fmt(vol, vol < 1 ? 3 : vol < 10 ? 2 : 0) + ' hm³') : '') +
+      (tabM('risco', k) ? linha('Categoria de risco', tabM('risco', k)) : '') +
+      (tabM('dano', k) ? linha('Dano potencial', tabM('dano', k)) : '') +
+      linha('Plano de ação emergencial', MINB.pae[k] ? 'sim' : 'não') +
+      (n >= 1 ? '<div class="selo alerta">Em emergência, nível ' + n +
+        (tabM('motivo', k) ? ': ' + tabM('motivo', k) : '') + '</div>' : '') +
+      (n === 0 ? '<div class="selo neutro">nível de emergência 0</div>' : '') +
+      (area != null
+        ? linha('Mancha de inundação', fmt(area, area < 10 ? 1 : 0) + ' km²') +
+          linha('Rio dentro da mancha', fmt(kmRio, kmRio < 10 ? 1 : 0) + ' km') +
+          (prin ? linha('Rio mais atingido', prin + ' · ' + fmt(MINB.kmPrin[k], MINB.kmPrin[k] < 10 ? 1 : 0) + ' km') : '')
+        : '<div class="selo neutro">sem mancha de inundação publicada</div>');
+  }
+
+  /* Hidrelétrica planejada ou em estudo. O corte é o que ela faria no rio livre de hoje, cada
+     projeto sozinho: o pedaço de rede em que o eixo cai (o mesmo `livre` do modo Rio livre) fica
+     dividido em o que está acima do muro, que o planejadas.py somou, e o resto. Nada disso entra
+     no corte do modo, que só conta o que existe. */
+  const gloss = t => ({ '-': 'sem situação informada', 'sem situação': 'sem situação informada',
+    'Eixo Disponível': 'eixo disponível, sem estudo' }[t] || t);
+  const curto = (t, n = 110) => t.length > n ? t.slice(0, n - 1) + '…' : t;
+  function fichaPlanejada(p) {
+    const k = p.k, kw = PLANB.kw[k], i = p.i, tipo = tabP('tipo', k), estudo = tipo === 'Estudo';
+    const acima = PLANB.acima[k], afoga = PLANB.afoga[k], area = PLANB.area[k];
+    const nota = (r, t) => t ? '<div class="linha"><span>' + r + '</span><em title="' + t.replace(/"/g, '&quot;') + '">' + curto(t) + '</em></div>' : '';
+    fichaEl.className = 'cartao ficha';
+    fichaEl.innerHTML =
+      '<div class="tipo" style="color:' + COR_HIDRO + '">' + (estudo ? 'hidrelétrica em estudo' : 'hidrelétrica planejada · ' + tipo) + '</div>' +
+      '<div class="nome">' + p.nome + '</div>' +
+      linha(estudo ? 'Situação do estudo' : 'Situação', gloss(tabP('status', k) || 'sem situação informada')) +
+      (PLANB.rio[k] ? linha('Rio', PLANB.rio[k]) : '') +
+      (tabP('uf', k) ? linha('UF', tabP('uf', k)) : '') +
+      (kw ? linha('Potência prevista', fmt(kw / 1000, kw < 1e4 ? 1 : 0) + ' MW') : '') +
+      (PLANB.ano[k] ? linha('Previsão', PLANB.ano[k] + (PLANB.leilao[k] ? ' · ' + PLANB.leilao[k] : '')) : '') +
+      (PLANB.ceg[k] ? linha('CEG', PLANB.ceg[k]) : '') +
+      (area != null ? linha('Reservatório', fmt(area, area < 10 ? 1 : 0) + ' km² · ' + fmt(afoga, afoga < 10 ? 1 : 0) + ' km de rio dentro') : '') +
+      (i >= 0 ? linha('Vazão média no eixo', vazao(q[i])) : '') +
+      (acima != null && LIVRE && i >= 0
+        ? linha('Rio livre hoje neste pedaço', fmt(LIVRE[i]) + ' km' + (cortado(i) ? '' : ' · nenhuma barragem toca')) +
+          linha('Isolado acima do muro', fmt(acima) + ' km') +
+          linha('Ficaria abaixo', fmt(Math.max(0, LIVRE[i] - acima)) + ' km') : '') +
+      nota('Unidade de conservação', PLANB.uc[k]) + nota('Terra indígena', PLANB.ti[k]) +
+      nota('Quilombo', PLANB.quilombo[k]) +
+      '<div class="selo neutro">projeto isolado: não entra no corte do rio livre</div>';
   }
 
   /* No modo rio livre, o trecho diz o tamanho do pedaço a que pertence e onde
@@ -4233,6 +4464,9 @@ void main() {
     if (mostrarRes) alvos.push('um reservatório');
     if (mostrarEtes) alvos.push('uma estação de tratamento');
     if (modo === 'livre' && BARR.length) alvos.push('uma barragem');
+    else if (mostrarUsi) alvos.push('uma hidrelétrica');
+    if (mostrarMin) alvos.push('uma barragem de mineração');
+    if (mostrarPlan) alvos.push('uma hidrelétrica planejada');
     const ult = alvos.pop();
     fichaEl.className = 'cartao ficha vazia';
     fichaEl.textContent = 'Selecione ' + (alvos.length ? alvos.join(', ') + ' ou ' : '') +
@@ -4290,7 +4524,10 @@ void main() {
   function alvo(sx, sy, tol) {
     if (mostrarRes) { const u = acharPonto(RES, sx, sy, tol); if (u) return { u }; }
     if (mostrarEtes) { const t = acharPonto(ETES, sx, sy, tol); if (t) return { t }; }
+    if (mostrarMin && MIN.length) { const m = acharPonto(MIN, sx, sy, tol); if (m) return { m }; }
+    if (mostrarPlan && PLAN.length) { const p = acharPonto(PLAN, sx, sy, tol); if (p) return { p }; }
     if (modo === 'livre' && BARR.length) { const b = acharPonto(BARR, sx, sy, tol); if (b) return { b }; }
+    if (mostrarUsi && USI.length) { const b = acharPonto(USI, sx, sy, tol); if (b) return { b }; }
     if (mostrarEst) { const e = acharPonto(EST_VIS, sx, sy, tol); if (e) return { e }; }
     const i = acharTrecho(sx, sy, tol);
     return i >= 0 ? { i } : null;
@@ -4304,6 +4541,8 @@ void main() {
     resRealce = a && a.u ? a.u : null;
     eteRealce = a && a.t ? a.t : null;
     barRealce = a && a.b ? a.b : null;
+    minRealce = a && a.m ? a.m : null;
+    planRealce = a && a.p ? a.p : null;
   }
   function aplicar(a) {
     selecao = a || null;
@@ -4311,6 +4550,8 @@ void main() {
     if (!a) fichaVazia();
     else if (a.u) fichaUsina(a.u);
     else if (a.t) fichaEte(a.t);
+    else if (a.m) fichaMineracao(a.m);
+    else if (a.p) fichaPlanejada(a.p);
     else if (a.b) fichaBarragem(a.b);
     else if (a.e) fichaEstacao(a.e);
     else fichaTrecho(a.i);
@@ -4324,8 +4565,14 @@ void main() {
     if (!a) { tip.classList.remove('on'); return; }
     const html = a.u
       ? '<b>' + a.u.nome + '</b><div class="linha">Turbinada <em>' + fmt(a.u.turb || 0) + ' m³/s</em></div>'
+      : a.m
+        ? '<b>' + a.m.nome + '</b><div class="linha">' + rotuloMin(a.m.k) + '</div>'
+      : a.p
+        ? '<b>' + a.p.nome + '</b><div class="linha">' + (tabP('tipo', a.p.k) === 'Estudo' ? 'em estudo' : 'planejada · ' + tabP('tipo', a.p.k)) +
+          (PLANB.kw[a.p.k] ? ' · <em>' + fmt(PLANB.kw[a.p.k] / 1000, PLANB.kw[a.p.k] < 1e4 ? 1 : 0) + ' MW</em>' : '') + '</div>'
       : a.b
         ? '<b>' + a.b.nome + '</b><div class="linha">' + (tabB('uso', a.b.k) || 'uso não informado') +
+          (BARRB.kw[a.b.k] ? ' · <em>' + fmt(BARRB.kw[a.b.k] / 1000, BARRB.kw[a.b.k] < 1e4 ? 1 : 0) + ' MW</em>' : '') +
           '</div>'
       : a.t
         ? '<b>' + a.t.nome + '</b><div class="linha">Remoção de DBO <em>' +
@@ -4485,6 +4732,28 @@ void main() {
     if (fichaEl.classList.contains('vazia')) fichaVazia();
     repintarFundo();
   });
+  alterna('btUsi', () => mostrarUsi, v => {
+    mostrarUsi = v;
+    if (!v && barRealce && modo !== 'livre') { fixado = false; aplicar(null); }
+    if (fichaEl.classList.contains('vazia')) fichaVazia();
+    repintarFundo();
+  });
+  alterna('btPlan', () => mostrarPlan, v => {
+    mostrarPlan = v;
+    definePlanRes(v);
+    document.getElementById('legPlan').hidden = !v;
+    if (!v && planRealce) { fixado = false; aplicar(null); }
+    if (fichaEl.classList.contains('vazia')) fichaVazia();
+    repintarFundo();
+  });
+  alterna('btMin', () => mostrarMin, v => {
+    mostrarMin = v;
+    defineManchas(v);
+    document.getElementById('legMin').hidden = !v;
+    if (!v && minRealce) { fixado = false; aplicar(null); }
+    if (fichaEl.classList.contains('vazia')) fichaVazia();
+    repintarFundo();
+  });
   alterna('btFluxo', () => animando, v => {
     animando = v;
     if (v) tocar(); else { parar(); desenhaSobre(); }
@@ -4630,6 +4899,10 @@ void main() {
   // idem para as ETEs: interruptor que não acende nada é pior que interruptor
   // nenhum, porque o leitor conclui que não existe ETE no Brasil
   if (!ETES.length) document.getElementById('btEtes').remove();
+  // e para as três de infraestrutura: sem o dado, sem interruptor
+  if (!USI.length) document.getElementById('btUsi').remove();
+  if (!PLAN.length) { document.getElementById('btPlan').remove(); document.getElementById('legPlan').remove(); }
+  if (!MIN.length) { document.getElementById('btMin').remove(); document.getElementById('legMin').remove(); }
 
   const gaveta = document.getElementById('gaveta');
   const veu = document.getElementById('veu');
@@ -5032,6 +5305,10 @@ void main() {
       linha('Trechos com medição', fmt(ancorados)) +
       linha('Trechos fora do Brasil', fmt(fora)) +
       linha('Reservatórios', fmt(RES.length)) +
+      (USI.length ? linha('Hidrelétricas em operação (SIGEL)', fmt(USI.length)) : '') +
+      (MIN.length ? linha('Barragens de mineração (ANM)', fmt(MIN.length)) : '') +
+      (MIN.length ? linha('… em emergência', fmt(MINB.nivel.filter(n => n >= 1).length)) : '') +
+      (PLAN.length ? linha('Hidrelétricas planejadas ou em estudo', fmt(PLAN.length)) : '') +
       '<h3>Na fonte</h3>' +
       linha('Estações fluviométricas', fmt(f.estacoes_total || 0)) +
       linha('… que medem vazão', fmt(f.estacoes_vazao || 0)) +
@@ -5072,6 +5349,8 @@ void main() {
     'Reservatórios: Sistema de Acompanhamento de Reservatórios da ANA, operação diária 2000–2022.' +
     (ETES.length ? ' Tratamento de esgoto: camada ETE 2019 do Atlas Esgotos da ANA, ' +
       ETES.length + ' estações — a remoção de DBO é a declarada no Atlas, não medida no rio.' : '') +
+    (MIN.length ? ' Barragens de mineração e manchas de inundação: ANM, ' + MIN.length + ' barragens do cadastro nacional.' : '') +
+    (PLAN.length ? ' Hidrelétricas planejadas e em estudo: EPE (WebMap); em operação: SIGEL, Aneel.' : '') +
     ' Imagem de satélite (camada opcional): EOxCloudless, EOX IT Services GmbH, ' +
     'dados Copernicus Sentinel modificados de 2016, CC BY 4.0.';
 

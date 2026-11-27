@@ -36,8 +36,8 @@ ela vem pronta na topologia da base da ANA.
   São **204,5 mil km de rio** coloridos em 42.302 trechos, dos quais **5,8 mil km caem mais de
   25% por década**. Não é tendência medida no trecho — é a da estação, estendida à área que
   ela mede, e a ficha de cada trecho nomeia a régua de onde a cor veio
-- **Rio livre de barragem.** 17.440 barragens — o cadastro de segurança do SNISB e as
-  usinas da Aneel com potência fiscalizada — cortam a rede, e cada trecho é pintado pelo
+- **Rio livre de barragem.** 17.390 barragens — o cadastro de segurança do SNISB e as
+  usinas do SIGEL da Aneel em operação com potência fiscalizada — cortam a rede, e cada trecho é pintado pelo
   tamanho do pedaço de rio, com afluentes, que sobra conectado a ele sem muro no caminho.
   **48% da rede brasileira está em pedaços cortados menores que 10 mil km, e 39% corre até o
   mar sem barragem nenhuma.** Pedaço que nenhuma barragem toca fica no cinza: rio costeiro
@@ -131,7 +131,7 @@ UHE Itá, com +70% por década, que é o enchimento do reservatório.
 
 ## De onde vem cada número
 
-13 conjuntos de dados de 8 instituições: ANA, Aneel, MapBiomas, Ministério das Cidades (SNIS), IBGE, Natural Earth, NOAA e EOX.
+15 conjuntos de dados de 10 instituições: ANA, Aneel, ANM, EPE, MapBiomas, Ministério das Cidades (SNIS), IBGE, Natural Earth, NOAA e EOX.
 
 | Camada | Fonte |
 |---|---|
@@ -142,12 +142,22 @@ UHE Itá, com +70% por década, que é o enchimento do reservatório.
 | Perda na distribuição (`series.html`) | SNIS, índice IN049 por município, 2006–2022 |
 | Outorgas de captação e lançamento | SNIRH, ANA (federais e estaduais vigentes); `br_ana_outorgas` no lake |
 | Esgoto e ETEs | Atlas Esgotos, ANA; `br_ana_atlas_esgotos.municipio` no lake |
-| Barragens (modo rio livre) | [SNISB](https://www.snisb.gov.br), camada `IG/SNISB` do SNIRH, e empreendimentos hidrelétricos da Aneel (`SPR/Aproveitamento_Hidreletrico_AHE`), só os com potência fiscalizada |
+| Barragens (modo rio livre) | [SNISB](https://www.snisb.gov.br), camada `IG/SNISB` do SNIRH, e usinas hidrelétricas do SIGEL da Aneel em operação com potência fiscalizada (`br_aneel_sigel.usinas_uhe`, `usinas_pch`, `usinas_cgh`) |
+| Barragens de mineração e manchas de inundação | Agência Nacional de Mineração (ANM): `br_anm_barragens.barragens` (908) e `br_anm_barragens.manchas_inundacao` (788 barragens, unidas e simplificadas) |
+| Hidrelétricas planejadas e em estudo | Empresa de Pesquisa Energética (EPE), WebMap: `br_epe_webmap.uhe_planejada`, `pch_planejada`, `cgh_planejada`, `uhes_planejadas` |
 | Reservatórios | Sistema de Acompanhamento de Reservatórios (SAR), ANA |
 | Contorno dos estados | `br_geobr_mapas` / IBGE |
 | Terra e fronteiras | [Natural Earth](https://www.naturalearthdata.com) 1:50m |
 | Relevo da vista 3D | [ETOPO 2022](https://www.ncei.noaa.gov/products/etopo-global-relief-model) 60″, NOAA NCEI, CC0 ([doi:10.25921/fd45-gt74](https://doi.org/10.25921/fd45-gt74)); `world_noaa_etopo.etopo2022_60s_america_sul` no lake |
 | Imagem de satélite (camada opcional) | [EOxCloudless](https://cloudless.eox.at) 2016, da EOX IT Services GmbH — dados Copernicus Sentinel modificados, sob [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+
+## Camadas de infraestrutura
+
+Três camadas ligáveis no cartão Camadas, todas fora do corte do modo Rio livre (que só conta o que existe):
+
+- **Barragens de mineração (ANM)**: 908 pontos coloridos por emergência (65 com nível ≥ 1; nível −1 é "sem nível", 834) e risco, mais a mancha de inundação de 788 delas. As 1.465 manchas (200 MB, 34,9 milhões de vértices) viram uma geometria por barragem: simplificadas, unidas, sem lascas e furos. A ficha traz km de rio da rede dentro da mancha e o rio mais atingido.
+- **Hidrelétricas planejadas e em estudo (EPE)**: 22 usinas com leilão ou outorga e 197 estudos com reservatório. Quem já opera no SIGEL (19 PCH, 250 MW) sai. As tabelas `estudos_inventario_hidreletrico_e_aai` e `estudos_viabilidade_hidreletrica` não existem no lake; `uhes_planejadas` cobre o assunto. O eixo dos estudos é inferido (a EPE só publica o reservatório). A ficha diz quanto do pedaço de rio livre de hoje ficaria isolado acima do muro, cada projeto sozinho.
+- **Hidrelétricas em operação (SIGEL)**: troca da fonte do modo Rio livre. SPR/AHE: 1.456 empreendimentos, 109,85 GW; SIGEL (fase "Operação" e potência fiscalizada): 1.418, 110,33 GW. 1.353 casam a menos de 1,1 km (coordenadas idênticas). Saem 103 (112 MW: 54 canceladas, 18 revogadas, 9 extintas, 8 desativadas, 24 sem registro no SIGEL); entram 58 (454 MW, 24 de 2024 em diante). Belo Monte aparece nos dois. Decisão: o SIGEL é melhor porque diz a fase e traz o CEG; o efeito no rio livre é de 0,1 ponto percentual.
 
 ## Como a vazão é estimada
 
@@ -216,6 +226,10 @@ python3 outorga.py               # recalcula out no rede_vazao.json (~12 min)
 python3 tendencia_rede.py        # reparte a rede entre as estações com tendência (~10 s)
 python3 baixa_barragens.py       # SNISB + hidrelétricas da Aneel -> barragens.parquet (~3 min)
 python3 barragens.py             # corta a rede: livre/barJus/barMont + barragens.json (~10 s)
+python3 baixa_mineracao.py       # barragens de mineração e manchas da ANM (~1 min)
+python3 mineracao.py             # casa as manchas com a rede -> mineracao.json (~5 s)
+python3 baixa_planejadas.py      # hidrelétricas planejadas e estudos da EPE
+python3 planejadas.py            # corte de cada projeto no rio livre -> planejadas.json (~5 s)
 python3 monta_pagina.py
 ```
 

@@ -10,8 +10,10 @@ Duas camadas, porque nenhuma basta sozinha:
   SNISB (IG/SNISB/MapServer/0) -- o cadastro nacional de segurança de barragem.
       Toda finalidade (irrigação, açude, rejeito de mineração), mas para
       hidrelétrica é incompleto: tem ~1,6 mil de uso hidroelétrico.
-  AHE (SPR/Aproveitamento_Hidreletrico_AHE/MapServer/0) -- os ~3 mil
-      empreendimentos hidrelétricos em operação da Aneel, com potência.
+  SIGEL (br_aneel_sigel.usinas_uhe/pch/cgh, no lake; baixa_sigel.py) -- as
+      usinas hidrelétricas da Aneel com a FASE de cada uma, o CEG e a potência.
+      Antes era a camada SPR/Aproveitamento_Hidreletrico_AHE do SNIRH, que é a
+      mesma base da Aneel mas sem fase: ver a comparação no README.
 
 A deduplicação entre as duas é do barragens.py, por proximidade sobre o trecho
 casado: aqui cada uma sai com sua origem marcada.
@@ -28,10 +30,10 @@ Armadilhas medidas contra o serviço:
   3. **A geometria do SNISB vem em Web Mercator** (wkid 102100). Pedimos
      outSR=4674 (SIRGAS 2000, o datum da BHO) em vez de usar as colunas de
      latitude/longitude, que são texto digitado e às vezes vêm trocadas.
-  4. **A camada AHE "em operação" traz usina que nunca foi construída.** São
-     Luiz do Tapajós (licença negada em 2016), Marabá e Jamanxim estão lá, com
-     potência outorgada e tudo. O que separa é AHE_NU_POTFISC_KW, a potência
-     fiscalizada: nula em quem não opera. Só entra quem tem esse número.
+  4. **A camada AHE "em operação" trazia usina que nunca foi construída** (São
+     Luiz do Tapajós, Marabá, Jamanxim) e 65 usinas já canceladas, revogadas ou
+     desativadas que ainda guardavam potência fiscalizada (66 MW). No SIGEL a
+     fase diz o que é: entra quem está em "Operação" E tem potência fiscalizada.
   5. **O ArcGIS do SNIRH é lento** -- 37 s para o metadado de uma camada em
      ago/2026. Backoff e paginação do baixa_etes.py.
 """
@@ -46,12 +48,10 @@ import requests
 S = Path(__file__).parent
 BASE = "https://www.snirh.gov.br/arcgis/rest/services/"
 SNISB = BASE + "IG/SNISB/MapServer/0"
-AHE = BASE + "SPR/Aproveitamento_Hidreletrico_AHE/MapServer/0"
 CAMPOS_SNISB = ("BAR_CD_SNISB,BAR_NM_NOME,USO_PRINCIPAL,FASE_DE_VIDA,CATEGORIA_RISCO,"
                 "DANO_POTENCIAL,BAR_NU_ALT_MAX_NIVEL_TERRENO,BAR_NU_CAP_TOTAL_RESERV,"
                 "ING_NM_MUNICIPIO,ING_SG_UFMUNICIPIO,NM_EMPREENDEDOR,ING_NM_TRECHO,"
                 "ING_CD_CURSODAGUA_TRECHO,BAR_DS_CLASSE,POSSUI_PAE")
-CAMPOS_AHE = "AHE_NM,AHE_TP,AHE_DS_CLASSE,AHE_NU_POT_KW,AHE_NU_POTFISC_KW,AHE_NM_RIO"
 
 
 def pega(url, params, tentativas=6):
@@ -106,7 +106,48 @@ def texto(v):
     return v or None
 
 
+def usinas_sigel():
+    """As hidrelétricas em operação do SIGEL, no formato do barragens.parquet."""
+    import baixa_sigel
+    baixa_sigel.main()
+    sg = pl.read_parquet(S / "sigel.parquet")
+    fora = sg.filter((pl.col("fase") != "Operação") | (pl.col("pot_fisc_kw").fill_null(0) <= 0))
+    print(f"  SIGEL fora do corte (fase != Operação ou sem potência fiscalizada): {fora.height}")
+    sg = sg.filter((pl.col("fase") == "Operação") & (pl.col("pot_fisc_kw").fill_null(0) > 0))
+    print("  SIGEL em operação: " + " · ".join(
+        f"{v} {n}" for v, n in sg.group_by("tabela").len().sort("len", descending=True).rows()))
+    return sg.select(
+        pl.lit("aneel").alias("origem"),
+        pl.col("ceg").alias("id"),
+        pl.col("nome").map_elements(texto, return_dtype=pl.Utf8).alias("nome"),
+        pl.lit("Hidroelétrica").alias("uso"),
+        pl.col("tabela").alias("tipo"),
+        pl.lit("Operação").alias("fase"),
+        pl.lit(None, dtype=pl.Utf8).alias("risco"),
+        pl.lit(None, dtype=pl.Utf8).alias("dano"),
+        pl.lit(None, dtype=pl.Float64).alias("altura_m"),
+        pl.lit(None, dtype=pl.Float64).alias("cap_hm3"),
+        pl.col("pot_fisc_kw").cast(pl.Float64).alias("pot_kw"),
+        pl.col("rio").map_elements(texto, return_dtype=pl.Utf8).alias("rio"),
+        pl.lit(None, dtype=pl.Utf8).alias("cocurso"),
+        pl.col("mun").map_elements(texto, return_dtype=pl.Utf8).alias("mun"),
+        pl.col("uf").map_elements(texto, return_dtype=pl.Utf8).alias("uf"),
+        pl.col("ceg"),
+        pl.col("dono").map_elements(texto, return_dtype=pl.Utf8).alias("dono"),
+        pl.col("inic_oper").str.slice(0, 4).cast(pl.Int32, strict=False).alias("ano_oper"),
+        pl.col("lon").cast(pl.Float64), pl.col("lat").cast(pl.Float64),
+    ).filter(pl.col("lon").is_not_null())
+
+
 def main():
+    if "--so-aneel" in sys.argv:
+        # troca só as hidrelétricas: o SNISB oscila e leva ~3 min para baixar
+        antigo = pl.read_parquet(S / "barragens.parquet").filter(pl.col("origem") == "snisb")
+        print(f"mantendo {antigo.height} barragens do SNISB do barragens.parquet atual")
+        saida = pl.concat([antigo, usinas_sigel()], how="diagonal_relaxed")
+        saida.write_parquet(S / "barragens.parquet")
+        print(f"-> barragens.parquet: {saida.height} pontos")
+        return 0
     snisb = baixa(SNISB, CAMPOS_SNISB)
     df = pl.DataFrame(snisb, infer_schema_length=None)
     trecho = df["ING_CD_CURSODAGUA_TRECHO"].drop_nulls().cast(pl.Utf8).str.strip_chars()
@@ -143,33 +184,7 @@ def main():
         pl.col("lon").cast(pl.Float64), pl.col("lat").cast(pl.Float64),
     ).filter(pl.col("lon").is_not_null() & pl.col("lat").is_not_null())
 
-    ahe = pl.DataFrame(baixa(AHE, CAMPOS_AHE, pag_max=250), infer_schema_length=None)
-    projeto = ahe.filter(pl.col("AHE_NU_POTFISC_KW").fill_null(0) <= 0)
-    print(f"  sem potência fiscalizada (não operam, saem): {projeto.height} -- "
-          + ", ".join(projeto.sort("AHE_NU_POT_KW", descending=True)["AHE_NM"].head(5).to_list()))
-    ahe = ahe.filter(pl.col("AHE_NU_POTFISC_KW").fill_null(0) > 0)
-    print("  AHE_TP: " + " · ".join(f"{v} {n}" for v, n in
-                                     ahe.group_by("AHE_TP").len().sort("len", descending=True).rows()))
-    ahe = ahe.with_row_index("i").select(
-        pl.lit("aneel").alias("origem"),
-        pl.format("ahe-{}", pl.col("i")).alias("id"),
-        pl.col("AHE_NM").map_elements(texto, return_dtype=pl.Utf8).alias("nome"),
-        pl.lit("Hidroelétrica").alias("uso"),
-        pl.col("AHE_TP").map_elements(texto, return_dtype=pl.Utf8).alias("tipo"),
-        pl.lit("Operação").alias("fase"),
-        pl.lit(None, dtype=pl.Utf8).alias("risco"),
-        pl.lit(None, dtype=pl.Utf8).alias("dano"),
-        pl.lit(None, dtype=pl.Float64).alias("altura_m"),
-        pl.lit(None, dtype=pl.Float64).alias("cap_hm3"),
-        pl.col("AHE_NU_POTFISC_KW").cast(pl.Float64).alias("pot_kw"),
-        pl.col("AHE_NM_RIO").map_elements(texto, return_dtype=pl.Utf8).alias("rio"),
-        pl.lit(None, dtype=pl.Utf8).alias("cocurso"),
-        pl.lit(None, dtype=pl.Utf8).alias("mun"),
-        pl.lit(None, dtype=pl.Utf8).alias("uf"),
-        pl.col("lon").cast(pl.Float64), pl.col("lat").cast(pl.Float64),
-    ).filter(pl.col("lon").is_not_null())
-    print(f"  {ahe.height} hidrelétricas com ponto")
-
+    ahe = usinas_sigel()
     saida = pl.concat([barr, ahe], how="diagonal_relaxed")
     destino = S / "barragens.parquet"
     saida.write_parquet(destino)
