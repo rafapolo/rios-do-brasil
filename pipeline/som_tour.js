@@ -16,8 +16,13 @@
    Escala própria: hexatônica lídia aberta sobre mi (0 2 4 6 7 9, a quarta aumentada dá o
    brilho de superfície d'água), 72 bpm. Cada cena muda a raiz do bordão e do colchão.
    Saída sempre com rampa (entrada e saída), para não estalar. O AudioContext só nasce dentro
-   de iniciar(), que o tour chama no gesto do leitor. A preferência (ligado/mudo) fica em
-   localStorage. */
+   de iniciar() ou mapa(), chamados no gesto do leitor. A preferência (ligado/mudo) fica em
+   localStorage e vale para o mapa e para o tour.
+   Fora do tour (mapa(), como no cantography) a mesma partitura toca mais baixo (NIVEL_MAPA) sob
+   os gestos do leitor: o vento sopra com a velocidade do mapa, a correnteza e as gotas crescem
+   perto de rio, a raiz muda com a bacia sob o centro da tela (a região) e o timbre com o modo.
+   Sem cascata automática: com o mapa parado fica só o leito. Depois de SONO ms sem nada se mexer
+   o som afunda e o AudioContext suspende; o próximo gesto ou movimento o acorda. */
 (() => {
   const CHAVE = 'rios-tour-som';
   /* um timbre por modo do mapa: a vazão é clara (lídia), o esgoto turvo (frígio, segunda menor no
@@ -36,10 +41,17 @@
   const BPM = 72, BATIDA = 60 / BPM, PASSO = BATIDA / 2;
   // raiz de cada cena, em semitons sobre o mi (fora da escala de propósito: o tour modula)
   const RAIZ = [0, 7, 2, 4, -3, 9, -5, 2, 6, 0, 4, 0];
+  // raiz de cada bacia (índice do dicionário de bacias do mapa; 0 = "Outras bacias", fica no mi)
+  const RAIZ_BACIA = [7, 2, 9, 4, -3, 5, -5, 10, 3, 8, 1, 6];
+  const raizDaBacia = r => (r > 0 ? RAIZ_BACIA[(r - 1) % RAIZ_BACIA.length] : 0);
+  const NIVEL_MAPA = 0.45, SONO = 60000;
 
   let ctx = null, saida, bus, sala, ruido, an = null;
-  let corr, rumor, bordao, colchao;
+  let corr, rumor, bordao, colchao, vento;
   let tocando = false, ligado = true, timer = 0, prox = 0, passo = 0, raiz = 0, fala = 0;
+  // emTour: o tour está tocando; noMapa: o leitor já acordou o som do mapa; dormindo: suspenso por SONO
+  let emTour = false, noMapa = false, dormindo = false, ativoEm = 0, sonoTimer = 0;
+  let regiao = -1, candReg = -1, candEm = 0, regEm = 0;
   let vazao = 0.5;                       // 0 (fio d'água) a 1 (Amazonas)
   const cam = { zoom: 4, pitch: 0, bearing: 0, vel: 0 };
   let parouEm = 0;
@@ -159,6 +171,13 @@
     cg2.connect(cf); cf.connect(bus);
     const ce = ctx.createGain(); ce.gain.value = 0.6; cf.connect(ce); ce.connect(sala);
     colchao = { g: cg2, f: cf, oscs };
+
+    // vento: ruído numa banda que sobe com a velocidade do mapa (arrasto, zoom, giro)
+    const vg = ctx.createGain(); vg.gain.value = 0;
+    const vf = ctx.createBiquadFilter(); vf.type = 'bandpass'; vf.Q.value = 0.8; vf.frequency.value = 300;
+    const vs = fonteRuido(); vs.connect(vf); vf.connect(vg); vg.connect(bus);
+    const ve = ctx.createGain(); ve.gain.value = 0.35; vg.connect(ve); ve.connect(sala);
+    vento = { g: vg, f: vf };
     afinar(0);
   }
 
@@ -231,12 +250,14 @@
 
   // ---------- agendador ----------
   function agendar() {
-    if (!ctx || !tocando) return;
+    if (!ctx || !tocando || dormindo) return;
+    if (!emTour && performance.now() - ativoEm > SONO) { dormir(); return; }
     while (prox < ctx.currentTime + 0.15) {
       const t = prox;
       const perto = lim((cam.zoom - 4) / 5, 0, 1), v = cam.vel;
-      // gotas: um processo de Poisson, mais denso de perto e em movimento; mais agudas com a câmera inclinada
-      const taxa = (0.9 + 2.2 * perto + 4 * v) * PASSO;
+      // gotas: um processo de Poisson, mais denso de perto e em movimento; mais agudas com a câmera inclinada.
+      // No mapa, só pingam perto de rio (cam.perto) ou com o mapa andando
+      const taxa = (emTour ? 0.9 + 2.2 * perto + 4 * v : 0.5 * (cam.perto || 0) * (0.3 + perto) + 3 * v) * PASSO;
       if (Math.random() < taxa) {
         const grau = 4 + Math.floor(Math.random() * 7) + Math.round(cam.pitch / 35);
         gota(t + Math.random() * PASSO, hz(nota(grau, 2) + raiz), 0.4 + Math.random() * 0.6,
@@ -248,8 +269,8 @@
       }
       passo++; prox += PASSO;
     }
-    // câmera calma: a cascata volta sozinha
-    if (cam.vel < 0.3 && performance.now() > fala) cascata();
+    // câmera calma: no tour a cascata volta sozinha; no mapa parado fica só o leito
+    if (emTour && cam.vel < 0.3 && performance.now() > fala) cascata();
   }
 
   // câmera → som. `forca` (0 a 1) é o rio mais forte perto do centro da tela em ESCALA LOG da vazão,
@@ -260,6 +281,11 @@
   function camera(c) {
     Object.assign(cam, c);
     if (!ctx || !tocando) return;
+    if (!emTour) {
+      if (cam.vel > 0.02) { ativoEm = performance.now(); if (dormindo) acordar(); }
+      if (c.regiao !== undefined) novaRegiao(c.regiao);
+    }
+    if (dormindo) return;
     const t = ctx.currentTime, v = cam.vel, f = cam.forca || 0, p = cam.perto || 0;
     const T = 0.35;
     corr.g.gain.setTargetAtTime(0.012 + 0.05 * f * f + 0.06 * v * f + 0.015 * v, t, T);
@@ -276,6 +302,54 @@
     rumor.f.frequency.setTargetAtTime(90 + 260 * f, t, 0.6);
     sala.gain.setTargetAtTime(0.2 + (cam.pitch / 70) * 0.35, t, 0.3);
     colchao.f.frequency.setTargetAtTime(lim(500 * 2 ** (cam.zoom / 3.2), 380, 2600) * timbre.brilho, t, 0.3);
+    // vento: no mapa é a voz do movimento; no tour fica pela metade, sob a correnteza dos voos
+    vento.g.gain.setTargetAtTime((emTour ? 0.03 : 0.07) * v, t, v > 0.05 ? 0.12 : 0.4);
+    vento.f.frequency.setTargetAtTime(300 + 1400 * v, t, 0.2);
+  }
+
+  /* a região: a bacia sob o centro da tela. Só troca depois de 0,7 s firme (na divisa de duas bacias
+     o arrasto não fica pulando) e no máximo a cada 3 s; a raiz desliza e dois sinos baixinhos marcam a
+     entrada, do lado da tela em que o rio está */
+  function novaRegiao(r) {
+    if (r < 0 || r === regiao) { candReg = -1; return; }
+    const agora = performance.now();
+    if (r !== candReg) { candReg = r; candEm = agora; return; }
+    if (agora - candEm < 700 || agora - regEm < 3000) return;
+    const primeira = regiao < 0;
+    regiao = r; regEm = agora; candReg = -1;
+    raiz = raizDaBacia(r);
+    afinar(primeira ? 0 : 1.4);
+    if (primeira || dormindo) return;
+    const t = ctx.currentTime + 0.05, pan = lim(cam.pan || 0, -0.7, 0.7);
+    sino(t, hz(raiz, 3), 0.35, pan, 2.6);
+    sino(t + PASSO, hz(raiz + timbre.acorde[2], 3), 0.28, pan, 3);
+  }
+
+  function dormir() {
+    if (dormindo || !ctx) return;
+    dormindo = true;
+    clearInterval(timer);                // dormindo, o agendador não precisa tiquetaquear
+    const t = ctx.currentTime;
+    saida.gain.cancelScheduledValues(t);
+    saida.gain.setValueAtTime(saida.gain.value, t);
+    saida.gain.linearRampToValueAtTime(0, t + 3);
+    clearTimeout(sonoTimer);
+    sonoTimer = setTimeout(() => { if (dormindo && ctx.state === 'running') ctx.suspend(); }, 3400);
+  }
+
+  function acordar() {
+    if (!dormindo) return;
+    dormindo = false;
+    clearTimeout(sonoTimer);
+    ctx.resume();
+    ativoEm = performance.now();
+    const t = ctx.currentTime;
+    saida.gain.cancelScheduledValues(t);
+    saida.gain.setValueAtTime(saida.gain.value, t);
+    saida.gain.linearRampToValueAtTime(NIVEL_MAPA, t + 1);
+    prox = t + 0.1;
+    clearInterval(timer); timer = setInterval(agendar, 25);
+    sino(t + 0.05, hz(raiz + timbre.acorde[1], 3), 0.4, 0, 1.6);
   }
 
   // o bordão segue a vazão do rio da cena
@@ -289,20 +363,47 @@
   }
 
   // ---------- API usada pelo tour ----------
-  function iniciar() {
-    if (!ligado) return false;
+  function ligar(nivel, rampa) {
     if (!ctx) montar();
     ctx.resume();
-    clearTimeout(parouEm);
+    clearTimeout(parouEm); clearTimeout(sonoTimer);
+    dormindo = false;
+    const novo = !tocando;
     tocando = true;
     const t = ctx.currentTime;
     saida.gain.cancelScheduledValues(t);
     saida.gain.setValueAtTime(saida.gain.value, t);
-    saida.gain.linearRampToValueAtTime(1, t + 0.6);
-    prox = t + 0.1; passo = 0; fala = performance.now() + 1200;
+    saida.gain.linearRampToValueAtTime(nivel, t + rampa);
+    ativoEm = performance.now();
+    if (novo) { prox = t + 0.1; passo = 0; }
     segueVazao(vazao);
     camera(cam);
     clearInterval(timer); timer = setInterval(agendar, 25);
+    return novo;
+  }
+
+  // o tour: nível cheio, cascatas sozinhas, a raiz de cada cena
+  function iniciar() {
+    if (!ligado) return false;
+    emTour = true;
+    ligar(1, 0.6);
+    fala = performance.now() + 1200;
+    return true;
+  }
+
+  // o mapa: chamado a cada gesto do leitor (é ele que libera o áudio) e pelo botão ♪. Na primeira vez,
+  // três sinos sobem o acorde enquanto o leito entra; depois de um sono, um toque só
+  function mapa() {
+    if (!ligado) return false;
+    noMapa = true;
+    if (emTour) return true;
+    // resume() de novo: o Safari pode ter negado o acordar que veio de um movimento sem gesto
+    if (tocando && !dormindo) { ctx.resume(); ativoEm = performance.now(); return true; }
+    const acordando = tocando && dormindo;
+    if (acordando) { acordar(); return true; }
+    ligar(NIVEL_MAPA, 1.2);
+    const t = ctx.currentTime + 0.08;
+    timbre.acorde.forEach((s, i) => sino(t + i * 0.18, hz(raiz + s, 3), 0.45, (i - 1) * 0.3, 1.8));
     return true;
   }
 
@@ -326,7 +427,8 @@
     colchao.oscs.forEach(c => { c.o.type = novo.onda; });
     afinar(0.6);
     camera(cam);
-    if (!tocando) return;
+    if (!tocando || dormindo) return;
+    if (!emTour) ativoEm = performance.now();
     const t = ctx.currentTime + 0.05;
     sino(t, hz(raiz + novo.acorde[1], 3), 0.6, -0.3, 2.4);
     sino(t + PASSO, hz(raiz + novo.acorde[2], 3), 0.5, 0.3, 2.8);
@@ -339,7 +441,27 @@
   // saída: rampa até zero (sem estalo), cadência opcional e só então suspende
   function parar(cadencia = false) {
     if (!ctx || !tocando) return;
+    const doTour = emTour;
+    emTour = false;
+    // o tour acabou com o mapa sonoro ligado: a cadência toca e o som volta ao nível do mapa, sem corte
+    if (doTour && noMapa && ligado) {
+      const t = ctx.currentTime;
+      let atraso = 0;
+      if (cadencia) {
+        [9, 7, 4, 0].forEach((s, i) => sino(t + i * 0.45, hz(s, 3), 0.8, (i - 1.5) * 0.3, i === 3 ? 4 : 1.6));
+        atraso = 1.6;
+      }
+      saida.gain.cancelScheduledValues(t);
+      saida.gain.setValueAtTime(saida.gain.value, t + atraso);
+      saida.gain.linearRampToValueAtTime(NIVEL_MAPA, t + atraso + 1.5);
+      ativoEm = performance.now();
+      if (regiao >= 0) { raiz = raizDaBacia(regiao); afinar(1.5); }
+      segueVazao(0.5);
+      return;
+    }
     tocando = false;
+    dormindo = false;
+    clearTimeout(sonoTimer);
     clearInterval(timer);
     const t = ctx.currentTime;
     let atraso = 0, fade = 0.35;
@@ -351,7 +473,7 @@
     saida.gain.setValueAtTime(saida.gain.value, t);
     if (atraso) saida.gain.setValueAtTime(saida.gain.value, t + atraso);
     saida.gain.linearRampToValueAtTime(0, t + atraso + fade);
-    for (const x of [corr.g, corr.rg, corr.esp, rumor.g, bordao.g, colchao.g]) x.gain.setTargetAtTime(0, t + atraso, fade / 4);
+    for (const x of [corr.g, corr.rg, corr.esp, rumor.g, bordao.g, colchao.g, vento.g]) x.gain.setTargetAtTime(0, t + atraso, fade / 4);
     clearTimeout(parouEm);
     parouEm = setTimeout(() => { if (!tocando && ctx.state === 'running') ctx.suspend(); }, (atraso + fade + 0.4) * 1000);
   }
@@ -359,13 +481,14 @@
   function alternar() {
     ligado = !ligado;
     try { localStorage.setItem(CHAVE, ligado ? 'on' : 'off'); } catch (e) { /* sem storage */ }
-    if (!ligado) parar(false);
+    if (!ligado) { emTour = false; parar(false); }
     return ligado;
   }
 
   // a aba escondida cala; ao voltar, o som volta sozinho
   document.addEventListener('visibilitychange', () => {
-    if (!ctx || !tocando) return;
+    if (!ctx || !tocando || dormindo) return;
+    if (!document.hidden) ativoEm = performance.now();
     if (document.hidden) ctx.suspend(); else ctx.resume();
   });
 
@@ -378,6 +501,7 @@
     return Math.sqrt(q / d.length);
   }
 
-  window.SomRio = { iniciar, cena, legenda, camera, modo, timbre: () => Object.keys(TIMBRES).find(k => TIMBRES[k] === timbre), parar, alternar, nivel,
+  window.SomRio = { iniciar, mapa, cena, legenda, camera, modo,
+    emMapa: () => noMapa && tocando && !emTour, dormindo: () => dormindo, regiao: () => regiao, timbre: () => Object.keys(TIMBRES).find(k => TIMBRES[k] === timbre), parar, alternar, nivel,
     ligado: () => ligado, criado: () => !!ctx, estado: () => (ctx ? ctx.state : 'nenhum') };
 })();

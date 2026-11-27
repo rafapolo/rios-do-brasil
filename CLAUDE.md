@@ -160,7 +160,15 @@ Todos os JSON intermediários são gitignored. Os HTML gerados são versionados 
   conferidos no banco (`design/tour.md`): só as câmeras (centro, zoom, pitch, bearing) se ajustam**, olhando
   prints (`window.tour.mostra(i)` põe a cena i parada, sem relógio). Os zooms são de desktop 1280 × 800 (janela livre
   de 1280 × 544 entre as faixas) e o tour desconta o que falta em tela menor. O fluxo animado é ligado em todas as
-  cenas, menos durante a de camadas, que liga e desliga cada chave. Um passo do `painel` pode ser objeto `{ acao, kicker, frase, kicker_en, frase_en, desfaz }`, com legenda própria. O `SomRio` troca de timbre a cada modo (`TIMBRES`, `modo()`). O realce acha o rio pelo nome EXATO perto da cena (curso mais longo; em cena larga, o de maior vazão):
+  cenas, menos durante a de camadas, que liga e desliga cada chave. Um passo do `painel` pode ser objeto `{ acao, kicker, frase, kicker_en, frase_en, desfaz }`, com legenda própria. O `SomRio` troca de timbre a cada modo (`TIMBRES`, `modo()`). **O som também toca fora do tour** (como no
+  cantography): `pipeline/som_mapa.js` (marcador `/*__SOMMAPA__*/`, dentro da IIFE, antes do tour) mede velocidade,
+  proximidade de rio e região (a bacia do trecho mais perto do centro, `baciaIdx`) com `SOM.medir()`, que o tour também usa,
+  e só roda enquanto o mapa se mexe. O `SomRio.mapa()` nasce no primeiro clique, toque ou tecla (menos Esc; a roda
+  não libera áudio), a `NIVEL_MAPA` (0,45), sem cascata automática: o vento é o movimento, a correnteza e as gotas
+  são a proximidade, a raiz muda com a bacia (firme por 0,7 s, no máximo a cada 3 s) e o timbre com o modo
+  (`aplicaModo` chama `SomRio.modo`). Depois de 60 s parado o som afunda e o contexto suspende. O tour toma o som sem
+  corte e o devolve ao nível do mapa ao sair. O ♪ é `#btSom` no desktop e `#btSomBarra` na barra do celular (no
+  topo, um 3º botão espremia a busca), com a mesma preferência `rios-tour-som` do ♪ do tour. O realce acha o rio pelo nome EXATO perto da cena (curso mais longo; em cena larga, o de maior vazão):
   há dezenas de "Rio Formoso". O Paranapanema vem em 3 pedaços na BHO e o Taperoá em 1 de 7 km, é assim mesmo.
   O satélite das cenas Sobradinho e Pantanal pede ladrilhos à rede (opcional, como no resto da página).
 - **A vista 3D é uma camada a pedido** (`#bt3d`, `define3D(on, {animar, manterCamera})`, exposta na

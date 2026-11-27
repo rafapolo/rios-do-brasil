@@ -205,6 +205,43 @@ describe("tour", () => {
     await fecha();
   }, LENTO);
 
+  test("♪ do mapa: o primeiro clique acorda o som, o arrasto sopra o vento, a bacia vira região, o tour devolve o som e o ♪ cala", async () => {
+    const { pg, erros, fecha } = await abre(copiaSondada() + "?rapido=20");
+    expect(await roda(pg, `() => window.__audios`), "nenhum áudio antes do gesto").toBe(0);
+    expect(await pg.getAttribute("#btSom", "aria-pressed")).toBe("true");
+    // um clique no mapa, perto do São Francisco: o som do mapa nasce no gesto
+    await roda(pg, `() => window.__testes.map.jumpTo({ center: [-40.5, -9.4], zoom: 9 })`);
+    await pg.mouse.click(640, 400);
+    await espera(pg, `window.SomRio.emMapa()`, 5000);
+    expect(await roda(pg, `() => window.__audios`)).toBe(1);
+    await roda(pg, `() => window.SomRio.nivel()`);
+    // arrasto: o mapa anda, o vento sopra, e parado a bacia sob o centro vira a região
+    await pg.mouse.move(640, 400); await pg.mouse.down();
+    for (let i = 1; i <= 12; i++) { await pg.mouse.move(640 - i * 15, 400, { steps: 2 }); }
+    await pg.mouse.up();
+    await espera(pg, `window.SomRio.regiao() > 0`, 5000);
+    expect(await roda<number>(pg, `() => window.SomRio.nivel()`), "saída muda no mapa").toBeGreaterThan(0.0005);
+    // o tour toma o som e, parado, devolve ao mapa sem calar
+    await pg.click("#btTour");
+    await espera(pg, `window.tour.ativo()`, 5000);
+    expect(await roda(pg, `() => window.SomRio.emMapa()`)).toBe(false);
+    await pg.keyboard.press("Escape");
+    await espera(pg, `!window.tour.ativo() && window.SomRio.emMapa()`, 5000);
+    expect(await roda(pg, `() => window.__audios`), "o mesmo AudioContext").toBe(1);
+    // o ♪ do mapa cala tudo, guarda a preferência e o ♪ do tour concorda
+    await pg.click("#btSom");
+    expect(await pg.getAttribute("#btSom", "aria-pressed")).toBe("false");
+    expect(await roda(pg, `() => localStorage.getItem('rios-tour-som')`)).toBe("off");
+    await pg.waitForTimeout(900);
+    expect(await roda<number>(pg, `() => window.SomRio.nivel()`), "silêncio depois da rampa").toBeLessThan(0.0005);
+    await pg.click("#btTour");
+    await espera(pg, `window.tour.ativo()`, 5000);
+    expect(await pg.getAttribute("#tour-som", "aria-pressed")).toBe("false");
+    await pg.keyboard.press("Escape");
+    expect(erros).toEqual([]);
+    await fecha();
+  }, LENTO);
+
   test("tour/index.html leva ao tour, por http e por file://", async () => {
     // (com a preferência "mudo" guardada: o gesto começa o tour e não cria áudio nenhum)
     const h = await abre(`${base}/tour/?rapido=20`, { som: "off" });

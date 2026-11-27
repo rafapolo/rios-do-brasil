@@ -563,6 +563,13 @@
   .abrir {
     font-size: 0.64rem; letter-spacing: 0.06em; padding: 10px 14px; min-height: 40px;
   }
+  /* o ♪ do mapa: riscado quando mudo, como o do tour. No celular ele mora na barra de baixo
+     (#btSomBarra), como no dock do cantography: no topo, um terceiro botão espremeria a busca */
+  .bt-som.mudo { color: var(--ink-3); }
+  .bt-som.mudo .rot-abrir, .bt-som.mudo span { text-decoration: line-through; }
+  .bt-som .risco { display: none; }
+  .bt-som.mudo .risco { display: inline; }
+  #btSomBarra { display: none; }
 
   /* ---------- busca de rio ---------- */
   /* Mora FORA do #hud de propósito. No celular a gaveta ganha
@@ -974,10 +981,10 @@
     #tour-line { font-size: 0.98rem; line-height: 1.32; }
     #tour-fonte { font-size: 0.64rem; }
     #tour-topo .botoes { left: 12px; right: 12px; bottom: 9px; }
-    .abrir-par #btTour { display: none; }
+    .abrir-par #btTour, .abrir-par #btSom { display: none; }
     /* o painel do tour sobe da faixa de legenda, não da barra (que está escondida) */
     body.touring .hud { bottom: var(--tour-baixo, 0px); max-height: calc(100dvh - var(--lbt) - var(--tour-baixo, 0px) - 12px); }
-    #btTourBarra { display: flex; }
+    #btTourBarra, #btSomBarra { display: flex; }
     #tour-convite button { font-size: 1.1rem; padding: 12px 24px 12px 20px; max-width: calc(100vw - 32px); }
   }
 </style>
@@ -1024,6 +1031,10 @@
   <button class="abrir" id="btSobre" title="Tabela e método" aria-label="Tabela e método">
     <svg class="ico-abrir" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="1.5"/><path d="M3.5 9.5h17M3.5 14.5h17M9.5 9.5v10"/></svg>
     <span class="rot-abrir">Tabela e método</span>
+  </button>
+  <button class="abrir bt-som" id="btSom" type="button" aria-pressed="true" aria-label="Som do mapa: ligado" title="Desligar o som">
+    <svg class="ico-abrir" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 17.5V5.5l9-2v12"/><circle cx="7" cy="17.5" r="2.5"/><circle cx="16" cy="15.5" r="2.5"/><path class="risco" d="M4 4l16 16"/></svg>
+    <span class="rot-abrir">♪ som</span>
   </button>
   <button class="abrir" id="btTour" title="Passeio de 3 minutos, com som" aria-label="Tour de 3 minutos">▶ Tour</button>
 </div>
@@ -1197,6 +1208,10 @@
   <button type="button" data-painel="ficha" aria-expanded="false" aria-controls="hud" id="btPFicha">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5c3 3.8 5.2 6.6 5.2 9.6a5.2 5.2 0 0 1-10.4 0c0-3 2.2-5.8 5.2-9.6z"/></svg>
     <span>Ficha</span>
+  </button>
+  <button type="button" id="btSomBarra" class="bt-som" aria-pressed="true" aria-label="Som do mapa: ligado">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 17.5V5.5l9-2v12"/><circle cx="7" cy="17.5" r="2.5"/><circle cx="16" cy="15.5" r="2.5"/><path class="risco" d="M4 4l16 16"/></svg>
+    <span>Som</span>
   </button>
   <button type="button" id="btTourBarra" aria-label="Tour de 3 minutos, com som">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>
@@ -4426,6 +4441,7 @@ void main() {
   function aplicaModo(novo) {
     const anterior = modo;
     modo = novo;
+    if (window.SomRio) window.SomRio.modo(novo);     // o timbre segue o modo, no mapa e no tour
     if (anterior === 'vazao' && novo !== 'vazao') camadasAntes = [mostrarEst, mostrarRes];
     /* Tendência é o único modo em que a estação É o dado, então ele acende a
        camada em vez de apagá-la — sem isso o modo abriria numa tela vazia. */
@@ -4940,6 +4956,7 @@ void main() {
     ' Imagem de satélite (camada opcional): EOxCloudless, EOX IT Services GmbH, ' +
     'dados Copernicus Sentinel modificados de 2016, CC BY 4.0.';
 
+/*__SOMMAPA__*/
 /*__TOUR__*/
   /* ---------- início ---------- */
   lerCores();

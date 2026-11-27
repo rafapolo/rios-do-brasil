@@ -201,57 +201,13 @@
       if (ativo) raf = requestAnimationFrame(progresso);
     }
 
-    /* proximidade de rio de verdade: os trechos grandes de todo o país (q >= 300 m³/s, lista feita uma vez)
-       mais os que o índice espacial acha em volta do centro da janela. Vale o melhor de q / (1 + d / 8 km),
-       d em metros pela caixa do trecho. Devolve a força em escala log (5,4 décadas = 1), a proximidade
-       pura e o lado da tela do rio vencedor. */
-    let GRANDES = null;
-    function proximidade() {
-      if (!GRANDES) { const l = []; for (let i = 0; i < N; i++) if (q[i] >= 300) l.push(i); GRANDES = Int32Array.from(l); }
-      lerCamera();
-      const c = map.getCenter();
-      const [sx0, sy0] = [W / 2, (PAD.top + (H - PAD.bottom)) / 2];
-      const [wx, wy] = paraMundo(sx0, sy0);
-      const m = 40075016 * Math.cos(c.lat * Math.PI / 180);
-      let melhor = -1, ms = 0, md = 1e9;
-      const vê = i => {
-        const b = i * 4;
-        const dx = Math.max(bbox[b] - wx, 0, wx - bbox[b + 2]) * m, dy = Math.max(bbox[b + 1] - wy, 0, wy - bbox[b + 3]) * m;
-        const d = Math.hypot(dx, dy), s = q[i] / (1 + d / 8000);
-        if (s > ms) { ms = s; melhor = i; md = d; }
-      };
-      for (let k = 0; k < GRANDES.length; k++) vê(GRANDES[k]);
-      const cx = Math.floor((wx - bounds.minx) / spanX * (GRID - 1)), cy = Math.floor((wy - bounds.miny) / spanY * (GRID - 1));
-      for (let dx = -4; dx <= 4; dx++) for (let dy = -4; dy <= 4; dy++) {
-        if (cx + dx < 0 || cx + dx >= GRID || cy + dy < 0 || cy + dy >= GRID) continue;
-        const k = chave(cx + dx, cy + dy);
-        for (let e = celIni[k]; e < celIni[k + 1]; e++) vê(celLista[e]);
-      }
-      if (melhor < 0) return { forca: 0, perto: 0, pan: 0 };
-      const b = melhor * 4, [tx] = paraTela((bbox[b] + bbox[b + 2]) / 2, (bbox[b + 1] + bbox[b + 3]) / 2);
-      return { forca: lim(Math.log10(1 + ms) / 5.4, 0, 1), perto: 1 / (1 + md / 20000),
-               pan: tx === tx ? lim((tx - W / 2) / (W / 2), -1, 1) : 0 };
-    }
-
-    /* câmera → som: velocidade em px de tela, de zoom e de giro por segundo (0 a 1) */
-    let ult = null, vel = 0, prox = { forca: 0, perto: 0, pan: 0 }, proxEm = 0;
+    /* câmera → som: o SOM (som_mapa.js) mede velocidade, proximidade de rio e região */
     let somModo = null;
     function sigaCamera() {
       if (!som) return;
       // o timbre segue o modo do mapa: troca de cena e cliques na cena dos modos
       if (modo !== somModo) { somModo = modo; if (som.modo) som.modo(modo); }
-      const agora = performance.now(), c = map.getCenter(), z = map.getZoom(), b = map.getBearing();
-      if (ult) {
-        const dt = Math.max(0.001, (agora - ult.t) / 1000);
-        const pt = map.project(ult.c);
-        const px = Math.hypot(pt.x - W / 2, pt.y - H / 2);
-        const giro = ((b - ult.b + 540) % 360) - 180;
-        const alvo = lim(Math.sqrt((px + Math.abs(z - ult.z) * 800 + Math.abs(giro) * 4) / dt / 1500), 0, 1);
-        vel += (alvo - vel) * (alvo > vel ? 0.25 : 0.05);
-      }
-      ult = { t: agora, c, z, b };
-      if (agora - proxEm > 100) { proxEm = agora; prox = proximidade(); }
-      som.camera({ zoom: z, pitch: map.getPitch(), bearing: b, vel, ...prox });
+      som.camera(SOM.medir(PAD));
     }
 
     async function iniciar(quem, congelado) {
@@ -279,7 +235,7 @@
       medeJanela();
       requestAnimationFrame(() => $('tour').classList.add('on'));
       TOTAL = ROTEIRO.reduce((s, c) => s + c.duracao_ms, 0) / RAPIDO;
-      inicio = performance.now(); ult = null; vel = 0; somModo = null;
+      inicio = performance.now(); SOM.zera(); somModo = null;
       define3D(true, { animar: false, manterCamera: true });
       map.setMaxPitch(PITCH_MAX);
       if (congelado) return;     // enquadramento estático (ferramenta de ajuste das câmeras): sem relógio
@@ -320,7 +276,8 @@
       cancelAnimationFrame(raf);
       for (const p of pendentes) { clearTimeout(p.id); p.falha(new Parado()); }
       pendentes.clear();
-      if (som) som.parar(natural);
+      if (som) som.parar(natural);       // com o som do mapa acordado, ele volta ao nível do mapa
+      SOM.zera();
       map.stop();
       document.body.classList.remove('tour-painel');
       document.querySelectorAll('.tour-toque').forEach(b => b.classList.remove('tour-toque'));
@@ -358,8 +315,9 @@
     botaoSom.addEventListener('click', () => {
       if (!som) return;
       som.alternar();                        // grava a preferência e, se ficou mudo, apaga com rampa
-      if (som.ligado() && ativo) { som.iniciar(); som.cena(cenaAtual); }   // o clique é o gesto
+      if (som.ligado() && ativo) { som.iniciar(); som.mapa(); som.cena(cenaAtual); }   // o clique é o gesto
       marcaSom();
+      SOM.marca();
     });
     if (!som) botaoSom.hidden = true;
 
