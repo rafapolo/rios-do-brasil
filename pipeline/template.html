@@ -8,7 +8,7 @@
 <title>Os rios do Brasil por vazão</title>
 <!-- favicon embutido (as ondas do modo Vazão): a página tem de abrir por file:// sem pedir nada à rede -->
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%227%22%20fill%3D%22%230d366b%22/%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%239ec5f4%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M5%2010q2.75-2.6%205.5%200t5.5%200t5.5%200t5.5%200%22%20stroke-width%3D%221.6%22/%3E%3Cpath%20d%3D%22M5%2016.5q2.75-2.6%205.5%200t5.5%200t5.5%200t5.5%200%22%20stroke-width%3D%222.6%22%20stroke%3D%22%236da7ec%22/%3E%3Cpath%20d%3D%22M5%2023q2.75-2.6%205.5%200t5.5%200t5.5%200t5.5%200%22%20stroke-width%3D%223.6%22%20stroke%3D%22%23cde2fb%22/%3E%3C/g%3E%3C/svg%3E">
-<meta name="description" content="462.539 trechos de rio desenhados pela água que passa em cada um, cruzados com esgoto, licenças de captação, barragens e tendência da vazão. Com um tour de 3 minutos.">
+<meta name="description" content="462.539 trechos de rio desenhados pela água que passa em cada um, cruzados com esgoto, licenças de captação, barragens e tendência da vazão. Com um tour de 2 minutos.">
 <meta name="theme-color" content="#0d366b">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="pt_BR">
@@ -16,14 +16,14 @@
 <meta property="og:site_name" content="Rios do Brasil">
 <meta property="og:url" content="https://rafapolo.github.io/rios-do-brasil/">
 <meta property="og:title" content="Os rios do Brasil por vazão">
-<meta property="og:description" content="462.539 trechos de rio desenhados pela água que passa em cada um, cruzados com esgoto, licenças de captação, barragens e tendência da vazão. Com um tour de 3 minutos.">
+<meta property="og:description" content="462.539 trechos de rio desenhados pela água que passa em cada um, cruzados com esgoto, licenças de captação, barragens e tendência da vazão. Com um tour de 2 minutos.">
 <meta property="og:image" content="https://rafapolo.github.io/rios-do-brasil/og.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Rede de rios do Norte e Nordeste do Brasil em azul, mais grossa e clara onde a vazão é maior, com estações em laranja">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Os rios do Brasil por vazão">
-<meta name="twitter:description" content="462.539 trechos de rio desenhados pela água que passa em cada um, cruzados com esgoto, licenças de captação, barragens e tendência da vazão. Com um tour de 3 minutos.">
+<meta name="twitter:description" content="462.539 trechos de rio desenhados pela água que passa em cada um, cruzados com esgoto, licenças de captação, barragens e tendência da vazão. Com um tour de 2 minutos.">
 <meta name="twitter:image" content="https://rafapolo.github.io/rios-do-brasil/og.jpg">
 <style>
   /* JetBrains Mono (SIL OFL 1.1), subconjunto variável embutido — a face de
@@ -904,13 +904,13 @@
     position: absolute; left: 16px; right: 16px; bottom: 10px; top: auto;
     display: flex; align-items: center; gap: 8px; pointer-events: none;
   }
-  #tour-parar, #tour-som {
+  #tour-parar, #tour-som, #tour-pausa {
     pointer-events: auto; cursor: pointer; min-height: 36px; padding: 6px 14px; border-radius: 999px;
     font: 600 0.78rem var(--sans); color: #eef4f6; background: rgba(255, 255, 255, .08);
     border: 1px solid rgba(238, 244, 246, .28); box-shadow: none; letter-spacing: 0;
   }
-  #tour-parar:hover, #tour-som:hover { background: rgba(255, 255, 255, .18); }
-  #tour-parar:focus-visible, #tour-som:focus-visible { outline: 2px solid var(--ramp-2); outline-offset: 2px; }
+  #tour-parar:hover, #tour-som:hover, #tour-pausa:hover { background: rgba(255, 255, 255, .18); }
+  #tour-parar:focus-visible, #tour-som:focus-visible, #tour-pausa:focus-visible { outline: 2px solid var(--ramp-2); outline-offset: 2px; }
   #tour-som.mudo { color: rgba(238, 244, 246, .5); text-decoration: line-through; }
   #tour-left {
     margin-left: auto; font: 0.78rem var(--mono); font-variant-numeric: tabular-nums;
@@ -927,6 +927,13 @@
     text-transform: uppercase; color: var(--ramp-1); margin-bottom: 6px;
   }
   #tour-kicker:empty { display: none; }
+  /* o selo: o modo e as camadas da cena, acima do título */
+  #tour-selo {
+    display: inline-block; margin-bottom: 8px; padding: 2px 9px; border-radius: 999px;
+    font: 500 0.66rem var(--mono); letter-spacing: .04em; color: rgba(238, 244, 246, .78);
+    border: 1px solid rgba(238, 244, 246, .28);
+  }
+  #tour-selo:empty { display: none; }
   #tour-line {
     display: block; font: 500 clamp(0.95rem, 1.7vw, 1.5rem)/1.28 var(--sans); text-wrap: balance;
     font-variant-numeric: tabular-nums;
@@ -1036,7 +1043,7 @@
     <svg class="ico-abrir" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 17.5V5.5l9-2v12"/><circle cx="7" cy="17.5" r="2.5"/><circle cx="16" cy="15.5" r="2.5"/><path class="risco" d="M4 4l16 16"/></svg>
     <span class="rot-abrir">♪ som</span>
   </button>
-  <button class="abrir" id="btTour" title="Passeio de 3 minutos, com som" aria-label="Tour de 3 minutos">▶ Tour</button>
+  <button class="abrir" id="btTour" title="Passeio de 2 minutos, com som" aria-label="Tour de 2 minutos">▶ Tour</button>
 </div>
 
 <div class="hud" id="hud">
@@ -1213,7 +1220,7 @@
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 17.5V5.5l9-2v12"/><circle cx="7" cy="17.5" r="2.5"/><circle cx="16" cy="15.5" r="2.5"/><path class="risco" d="M4 4l16 16"/></svg>
     <span>Som</span>
   </button>
-  <button type="button" id="btTourBarra" aria-label="Tour de 3 minutos, com som">
+  <button type="button" id="btTourBarra" aria-label="Tour de 2 minutos, com som">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>
     <span>Tour</span>
   </button>
@@ -1392,16 +1399,17 @@
     <div id="tour-progress"><i></i></div>
     <div class="botoes">
       <button id="tour-parar" type="button" aria-label="Parar o tour e voltar ao mapa">✕ esc</button>
+      <button id="tour-pausa" type="button" aria-pressed="false" aria-label="Pausar o tour" title="Pausar (espaço); ← → trocam de cena">❚❚ pausa</button>
       <button id="tour-som" type="button" aria-pressed="true" aria-label="Som do tour: ligado" title="Desligar o som">♪ som</button>
       <span id="tour-left" aria-hidden="true"></span>
     </div>
   </div>
   <div id="tour-baixo" class="faixa-cine">
-    <div id="tour-cap" role="status" aria-live="polite"><span id="tour-kicker"></span><span id="tour-line"></span><span id="tour-fonte"></span></div>
+    <div id="tour-cap" role="status" aria-live="polite"><span id="tour-selo"></span><span id="tour-kicker"></span><span id="tour-line"></span><span id="tour-fonte"></span></div>
   </div>
 </div>
-<div id="tour-convite" hidden role="dialog" aria-modal="true" aria-label="Tour de 3 minutos">
-  <button type="button"><span>Aperte para começar<small id="tour-convite-sub">♪ 3 minutos, com som: ligue o volume</small></span></button>
+<div id="tour-convite" hidden role="dialog" aria-modal="true" aria-label="Tour de 2 minutos">
+  <button type="button"><span>Aperte para começar<small id="tour-convite-sub">♪ 2 minutos, com som: ligue o volume</small></span></button>
 </div>
 
 <script id="roteiro" type="application/json">/*__ROTEIRO__*/</script>
@@ -3726,6 +3734,9 @@ void main() {
   /* Tudo o que vai no canvas 2D de cima: o fluxo animado e os anéis de realce das
      marcas. Roda a cada quadro do mapa e, com o fluxo ligado, a cada quadro da
      animação — a câmera lida é sempre a do quadro que está na tela. */
+  /* um lugar que o tour aponta (o campo `lugar` da cena: { nome, lon, lat }), anel e nome no canvas 2D:
+     o mapa não tem rótulo de cidade, e uma camada de texto da biblioteca pediria fonte à rede */
+  let lugarTour = null;
   function desenhaSobre(t) {
     lerCamera();
     if (animando) desenharFluxo(t === undefined ? performance.now() : t);
@@ -3740,6 +3751,17 @@ void main() {
     if (resRealce && mostrarRes) anel(resRealce, COR_USINA, 11);
     if (eteRealce && mostrarEtes) anel(eteRealce, COR_ETE, 10);
     if (barRealce && modo === 'livre') anel(barRealce, COR_BARR, 8);
+    if (lugarTour) {
+      const [sx, sy] = paraTela(projX(lugarTour.lon), merc(lugarTour.lat));
+      if (sx === sx) {
+        anel(lugarTour, COR_ACC, 9);
+        fctx.font = '600 13px ' + getComputedStyle(document.body).fontFamily;
+        fctx.textBaseline = 'middle'; fctx.lineJoin = 'round';
+        fctx.lineWidth = 4; fctx.strokeStyle = 'rgba(5, 9, 11, .75)';
+        fctx.strokeText(lugarTour.nome, sx + 15, sy);
+        fctx.fillStyle = '#eef4f6'; fctx.fillText(lugarTour.nome, sx + 15, sy);
+      }
+    }
   }
   const quadroFluxo = t => desenhaSobre(t);
 

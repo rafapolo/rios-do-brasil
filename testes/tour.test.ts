@@ -77,9 +77,9 @@ describe("tour", () => {
     expect(antes.camadas.split(",")[0], "o fluxo deste teste começa ligado").toBe("true");
     // amostra, a cada quadro, a cena, o fluxo, a 3D e os pixels do canvas do fluxo
     await roda(pg, `() => {
-      window.__v = { cenas: new Set(), fluxo: new Set(), d3: new Set(), tinta: 0, legendas: new Set(), ativoVisto: false, hudNaCena1: new Set(), hudFora: new Set(), timbres: new Set() };
+      window.__v = { cenas: new Set(), fluxo: new Set(), d3: new Set(), tinta: 0, legendas: new Set(), ativoVisto: false, hudNaCena1: new Set(), hudFora: new Set(), timbres: new Set(), selos: new Set(), realceSemRio: new Set() };
       const ROT = JSON.parse(document.getElementById('roteiro').textContent);
-      // as cenas de painel mostram a hud; a das camadas desliga e religa o fluxo e o 3D de propósito
+      // as cenas de painel (se houver) mostram a hud; uma cena de camadas desligaria o fluxo de propósito
       const comPainel = i => !!ROT[i].painel, chaves = i => ROT[i].id === 'camadas';
       const t = () => {
         const T = window.tour; if (T.ativo()) {
@@ -92,6 +92,9 @@ describe("tour", () => {
           const hv = getComputedStyle(document.getElementById('hud')).visibility;
           if (comPainel(T.cena())) v.hudNaCena1.add(hv); else if (T.cena() > 0) v.hudFora.add(hv);
           v.legendas.add(document.getElementById('tour-line').textContent);
+          v.selos.add(T.cena() + ':' + document.getElementById('tour-selo').textContent);
+          // cena sem rio no roteiro: nenhum rio aceso (o Amazonas da abertura não fica na tela)
+          if (!ROT[T.cena()].realce && document.getElementById('tour-cap').classList.contains('on')) v.realceSemRio.add(window.__testes.realce());
           const c = document.getElementById('cvFluxo'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
           let n = 0; for (let i = 3; i < d.length; i += 4 * 7) if (d[i]) n++; if (n > 0) v.tinta++;
         }
@@ -109,15 +112,19 @@ describe("tour", () => {
     expect(await pg.locator("#tour-som").isVisible()).toBe(true);
     await espera(pg, `!window.tour.ativo()`);
     const v = await roda<any>(pg, `() => ({ cenas: [...window.__v.cenas], fluxo: [...window.__v.fluxo], d3: [...window.__v.d3],
-      tinta: window.__v.tinta, hudNaCena1: [...window.__v.hudNaCena1], hudFora: [...window.__v.hudFora], legendas: window.__v.legendas.size, total: window.tour.total(), timbres: [...window.__v.timbres] })`);
+      tinta: window.__v.tinta, hudNaCena1: [...window.__v.hudNaCena1], hudFora: [...window.__v.hudFora], legendas: window.__v.legendas.size, total: window.tour.total(), timbres: [...window.__v.timbres],
+      selos: [...window.__v.selos], realceSemRio: [...window.__v.realceSemRio] })`);
     expect(v.cenas.length, "todas as cenas passaram").toBe(v.total);
-    expect(v.total).toBe(17);
-    // 17 cenas, mais as 12 legendas dos passos de modos e camadas
-    expect(v.legendas, "uma legenda por cena e por passo").toBeGreaterThanOrEqual(25);
-    expect(v.hudNaCena1, "nas cenas de painel a hud aparece").toContain("visible");
-    expect(v.hudFora, "nas outras cenas a hud some").toEqual(["hidden"]);
-    expect(v.fluxo, "o fluxo animado fica ligado em todas as cenas fora a das camadas").toEqual(["true"]);
-    expect(v.timbres.sort(), "o som troca de timbre com cada modo").toEqual(["esgoto", "industria", "livre", "outorga", "tendencia", "vazao"]);
+    expect(v.total).toBe(12);
+    expect(v.legendas, "uma legenda por cena").toBeGreaterThanOrEqual(12);
+    expect(v.hudFora, "fora das cenas de painel a hud some").toEqual(["hidden"]);
+    expect(v.fluxo, "o fluxo animado fica ligado em todas as cenas").toEqual(["true"]);
+    expect(v.timbres.sort(), "o som troca de timbre com cada modo").toEqual(["esgoto", "livre", "outorga", "tendencia", "vazao"]);
+    expect(v.realceSemRio, "cena sem rio no roteiro não deixa rio aceso").toEqual([-1]);
+    // o selo: nenhum na abertura e no "como ler"; nas histórias, o modo e as camadas
+    expect(v.selos).toContain("1:");
+    expect(v.selos).toContain("11:Modo Esgoto · Satélite");
+    expect(v.selos).toContain("5:Modo Vazão · Reservatórios · Satélite");
     expect(v.d3, "a vista 3D liga com o tour").toEqual(["true"]);
     expect(v.tinta, "partículas do fluxo no canvas durante o tour").toBeGreaterThan(10);
     await pg.waitForTimeout(500);
@@ -149,7 +156,7 @@ describe("tour", () => {
     const passos = roteiro.flatMap((c: any) => (c.painel || []).filter((p: any) => p.frase).map((p: any) => p.kicker_en + "|" + p.frase_en));
     expect(roteiro.every((c: any) => c.kicker_en && c.frase_en && c.fonte_en), "toda cena tem a versão em inglês").toBe(true);
     // a 20× uma cena curta pode cair entre dois quadros amostrados (como no teste do ?tour=1)
-    expect(esperadas.filter((e: string) => ls.includes(e)).length, "a legenda em inglês de cada cena aparece").toBeGreaterThanOrEqual(15);
+    expect(esperadas.filter((e: string) => ls.includes(e)).length, "a legenda em inglês de cada cena aparece").toBeGreaterThanOrEqual(12);
     expect(roteiro.every((c: any) => (c.painel || []).every((p: any) => typeof p === "string" || (p.kicker_en && p.frase_en))), "todo passo narrado tem inglês").toBe(true);
     expect(ls.filter(x => !esperadas.includes(x) && !passos.includes(x)), "nenhuma legenda em português").toEqual([]);
     expect(erros).toEqual([]);
@@ -183,6 +190,43 @@ describe("tour", () => {
     // sem relógio solto: nada muda depois de parar
     await pg.waitForTimeout(1200);
     expect((await estado(pg)).modo).toBe(antes.modo);
+    await fecha();
+  }, LENTO);
+
+  test("→ pula de cena, ← volta, espaço pausa o relógio e a câmera; Buenos Aires ganha anel", async () => {
+    const { pg, erros, fecha } = await abre(copiaSondada() + "?rapido=2");
+    await pg.click("#btTour");
+    await espera(pg, `window.tour.ativo()`, 5000);
+    const total = await roda<number>(pg, `() => window.tour.duracoes().reduce((a, b) => a + b, 0)`);
+    expect(total, "o tour cabe em 2 minutos").toBeLessThanOrEqual(120_000);
+    expect(total).toBeGreaterThan(90_000);
+    await pg.keyboard.press("ArrowRight");
+    await espera(pg, `window.tour.cena() === 1`, 3000);
+    await pg.keyboard.press("ArrowRight");
+    await espera(pg, `window.tour.cena() === 2`, 3000);
+    await pg.keyboard.press("ArrowLeft");          // nos 2 primeiros segundos: a anterior
+    await espera(pg, `window.tour.cena() === 1`, 3000);
+    // pausa: a cena não avança e a câmera para
+    await pg.keyboard.press(" ");
+    expect(await roda(pg, `() => window.tour.pausado()`)).toBe(true);
+    expect(await pg.getAttribute("#tour-pausa", "aria-pressed")).toBe("true");
+    await pg.waitForTimeout(300);
+    const c0 = await roda<any>(pg, `() => { const m = window.__testes.map; return [m.getZoom(), m.getBearing(), m.isMoving()]; }`);
+    await pg.waitForTimeout(6000);                 // mais que a cena inteira a 2×
+    const c1 = await roda<any>(pg, `() => { const m = window.__testes.map; return [m.getZoom(), m.getBearing(), m.isMoving()]; }`);
+    expect(await roda(pg, `() => window.tour.cena()`), "pausado, o tour não avança").toBe(1);
+    expect(c1[2], "pausado, a câmera não anda").toBe(false);
+    expect(c1[0]).toBeCloseTo(c0[0], 3);
+    await pg.click("#tour-pausa");                 // o botão também segue
+    expect(await roda(pg, `() => window.tour.pausado()`)).toBe(false);
+    await espera(pg, `window.tour.cena() === 2`, 10_000);
+    // a última cena aponta Buenos Aires (o mapa não tem rótulo de cidade)
+    for (let k = 0; k < 9; k++) await pg.keyboard.press("ArrowRight");
+    await espera(pg, `window.tour.cena() === 11`, 3000);
+    expect(await roda<any>(pg, `() => window.__testes.lugar()`)).toMatchObject({ nome: "Buenos Aires" });
+    await pg.keyboard.press("Escape");
+    expect(await roda(pg, `() => window.__testes.lugar()`), "o anel sai com o tour").toBe(null);
+    expect(erros).toEqual([]);
     await fecha();
   }, LENTO);
 
@@ -271,11 +315,11 @@ describe("tour", () => {
     expect(await pg.locator("#tour-convite").isVisible()).toBe(false);
     expect(await roda(pg, `() => window.__audios`)).toBe(0);
     await pg.click("#btTour");
-    await espera(pg, `window.tour.cena() >= 4`);
+    await espera(pg, `window.tour.cena() >= 5`);
     await pg.waitForTimeout(150);
-    // a câmera já está na cena (a cena 4 é a do São Francisco: zoom 5,6, inclinação 35), sem animação a caminho
+    // a câmera já está na cena (a 5 é a do São Francisco: inclinação 40), sem animação a caminho
     const c = await roda<any>(pg, `() => { const m = window.__testes.map; return { z: m.getZoom(), p: m.getPitch(), mov: m.isMoving() }; }`);
-    expect(c.p).toBeCloseTo(35, 0);
+    expect(c.p).toBeCloseTo(40, 0);
     expect(c.mov, "com movimento reduzido não há voo").toBe(false);
     await espera(pg, `!window.tour.ativo()`);
     await fecha();
@@ -297,7 +341,8 @@ describe("tour", () => {
     await pg.keyboard.press("Escape");
     for (const c of r) {
       expect(c.fluxo, `cena ${c.i}: fluxo ligado`).toBe("true");
-      expect(c.px, `cena ${c.i} (${c.nome}): partículas do fluxo`).toBeGreaterThan(40);
+      // a do Pão de Açúcar (sem rio no roteiro) quase não tem rio no quadro: lá basta haver partícula
+      expect(c.px, `cena ${c.i} (${c.nome}): partículas do fluxo`).toBeGreaterThan(c.realce ? 40 : 10);
       if (c.realce) expect(c.nome, `cena ${c.i}: o rio do realce foi achado`).toBeTruthy();
     }
     // os rios certos: Formoso é o da Bahia, e Piranhas-Açu o do Rio Grande do Norte/Paraíba
@@ -317,13 +362,6 @@ describe("tour", () => {
     const { pg, fecha } = await abre(copiaSondada() + "?tour=1&rapido=3", { ctx: { ...devices["iPhone 13"] } });
     await pg.locator("#tour-convite").waitFor({ state: "visible" });
     await pg.tap("#tour-convite button");
-    await espera(pg, `window.tour.cena() === 1`);
-    await pg.waitForTimeout(1200);
-    // cena dos painéis: o painel sobe de cima da legenda, sem cobri-la
-    expect(await pg.locator("#hud").isVisible()).toBe(true);
-    const hb = await roda<any>(pg, `() => ({ h: document.getElementById('hud').getBoundingClientRect().bottom, l: document.getElementById('tour-baixo').getBoundingClientRect().top })`);
-    expect(hb.h).toBeLessThanOrEqual(hb.l + 1);
-    // depois das duas cenas de painel (modos e camadas) e da do Pão de Açúcar
     await espera(pg, `window.tour.cena() >= 4`);
     await pg.waitForTimeout(900);
     expect(await pg.locator("#barraBaixo").isVisible()).toBe(false);

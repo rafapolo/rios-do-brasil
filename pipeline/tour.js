@@ -1,11 +1,14 @@
   /* ---------- tour ----------
-     Um passeio de ~3 minutos por fatos conferidos no banco (design/tour.json, com as notas de
+     Um passeio de ~2 minutos por fatos conferidos no banco (design/tour.json, com as notas de
      verificação em design/tour.md). Mora dentro da IIFE porque ele dirige a página pelos mesmos
      pontos de entrada do leitor: aplicaModo, os interruptores de camada, define3D, realcar e a
      câmera da biblioteca. Esc e "✕ esc" param e devolvem tudo como estava; ?tour=1 abre um
      convite (o navegador só libera o som depois de um gesto); ?tour=en faz o mesmo com a legenda
      em inglês (kicker_en, frase_en e fonte_en do roteiro); ?rapido=N acelera o relógio do
-     tour N vezes (para a suíte). O som é o SomRio (som_tour.js), que segue a câmera. */
+     tour N vezes (para a suíte). O som é o SomRio (som_tour.js), que segue a câmera.
+     O tempo de cada cena sai do tamanho da frase na língua da legenda (durDe; `duracao_ms` no roteiro
+     fixa à mão, `extra_ms` soma). → e ← pulam de cena, espaço (ou ❚❚) pausa: o relógio da cena para
+     junto com a câmera. Acima do título, o selo diz o modo e as camadas que a cena usa. */
   const TOUR = (() => {
     const $ = id => document.getElementById(id);
     const ROTEIRO = JSON.parse($('roteiro').textContent);
@@ -19,7 +22,20 @@
     const som = window.SomRio || null;
     const lim = (v, a, b) => Math.max(a, Math.min(b, v));
 
-    let ativo = false, inicio = 0, TOTAL = 120000, raf = 0, salvo = null, cenaAtual = 0;
+    let ativo = false, TOTAL = 120000, raf = 0, salvo = null, cenaAtual = 0;
+    /* o relógio da cena: ms desde que ela começou, sem contar as pausas. `vez` muda a cada cena
+       (pular para a mesma cena conta como outra vez), para o que a cena agendou saber que ela acabou */
+    /* `alvo`: a cena para onde o leitor pulou (-1 = nenhum pulo); toques seguidos se somam */
+    let DURS = [], antes = 0, inicioCena = 0, pausaTotal = 0, pausaEm = 0, pausado = false, alvo = -1, vez = 0;
+    let derivaAlvo = null;
+    const relogio = () => ((pausado ? pausaEm : performance.now()) - inicioCena - pausaTotal);
+    /* ~18 caracteres por segundo de leitura, mais 1,5 s para o olho achar a frase */
+    const durDe = c => (c.duracao_ms || lim(1500 + txt(c, 'frase').length * 55, 7000, 16000)) + (c.extra_ms || 0);
+    /* até o relógio da cena chegar a `ms`, ou alguém pular de cena */
+    async function ate(ms) {
+      const v = vez;
+      while (ativo && v === vez && alvo < 0 && (pausado || relogio() < ms)) await espera(Math.min(100, Math.max(16, ms - relogio())));
+    }
     let PAD = { top: 0, bottom: 0, left: 0, right: 0 }, quemChamou = null;
     const pendentes = new Set();
     class Parado extends Error {}
@@ -89,13 +105,14 @@
       $('tour-baixo').style.minHeight = '';
       cap.style.visibility = 'hidden';
       for (const c of ROTEIRO) for (const l of [c, ...passosDe(c).filter(p => p.frase).map(p => ({ ...c, ...p }))]) {
+        $('tour-selo').textContent = seloDe(l);
         kick.textContent = txt(l, 'kicker'); lin.textContent = txt(l, 'frase'); fon.textContent = txt(l, 'fonte');
         alto = Math.max(alto, $('tour-baixo').offsetHeight);
       }
       cap.style.visibility = '';
       // a faixa fica na altura da maior legenda: não pula de uma cena para a outra
       $('tour-baixo').style.minHeight = alto + 'px';
-      kick.textContent = lin.textContent = fon.textContent = '';
+      kick.textContent = lin.textContent = fon.textContent = $('tour-selo').textContent = '';
       PAD = { top: $('tour-topo').offsetHeight, bottom: Math.max(alto, $('tour-baixo').offsetHeight), left: 0, right: 0 };
       document.documentElement.style.setProperty('--tour-baixo', PAD.bottom + 'px');
       return PAD;
@@ -119,9 +136,11 @@
       // chegou: devagar, o rumo gira um pouco e a câmera chega mais perto, até o fim da cena
       const resto = dur - subida;
       const deriva = (i % 2 ? -1 : 1) * (alvo.pitch > 5 ? 12 : 0);
-      espera(subida).then(() => {
-        if (!ativo || cenaAtual !== i) return;
-        map.easeTo({ bearing: alvo.bearing + deriva, zoom: alvo.zoom + 0.14, duration: resto,
+      const v = vez;
+      derivaAlvo = { bearing: alvo.bearing + deriva, zoom: alvo.zoom + 0.14, center: alvo.center, pitch: alvo.pitch };
+      ate(subida).then(() => {
+        if (!ativo || v !== vez || alvo >= 0) return;
+        map.easeTo({ ...derivaAlvo, duration: Math.max(0, dur - relogio()),
                      easing: t => t, essential: true, padding: PAD });
       }, () => {});
     }
@@ -176,6 +195,7 @@
 
     /* ---- modo e camadas ---- */
     function aplicaCena(c) {
+      lugarTour = c.lugar || null;
       if (modo !== c.modo && botoesModo.some(b => b.isConnected && b.dataset.modo === c.modo)) aplicaModo(c.modo);
       // só depois do modo: ele mesmo apaga ou acende Estações e Reservatórios
       painelAberto(!!c.painel);
@@ -184,14 +204,28 @@
     }
 
     /* ---- legenda ---- */
+    /* o selo: o modo (fora da Vazão) e as camadas além do fluxo, na língua da legenda */
+    const NOMES = {
+      modo: { vazao: ['Vazão', 'Flow'], esgoto: ['Esgoto', 'Sewage'], industria: ['Indústria', 'Industry'],
+              outorga: ['Outorga', 'Permits'], tendencia: ['Tendência', 'Trend'], livre: ['Rio livre', 'Free river'] },
+      camada: { estacoes: ['Estações', 'Gauges'], reservatorios: ['Reservatórios', 'Reservoirs'],
+                etes: ['Tratamento de esgoto', 'Sewage treatment'], satelite: ['Satélite', 'Satellite'] },
+    };
+    function seloDe(c) {
+      if (c.sem_selo) return '';
+      const n = (g, k) => (NOMES[g][k] || [k, k])[EN ? 1 : 0];
+      return [(EN ? 'Mode ' : 'Modo ') + n('modo', c.modo),
+              ...(c.camadas || []).filter(k => NOMES.camada[k]).map(k => n('camada', k))].join(' · ');
+    }
     function escreveLegenda(c) {
+      $('tour-selo').textContent = seloDe(c);
       $('tour-kicker').textContent = txt(c, 'kicker');
       $('tour-line').textContent = txt(c, 'frase');
       $('tour-fonte').textContent = txt(c, 'fonte');
     }
 
     function progresso() {
-      const t = Math.min(1, (performance.now() - inicio) / TOTAL);
+      const t = Math.min(1, (antes + Math.min(relogio(), DURS[cenaAtual] || 0)) / TOTAL);
       document.querySelector('#tour-progress i').style.transform = 'scaleX(' + t + ')';
       const resta = Math.ceil(TOTAL * (1 - t) * RAPIDO / 1000);
       $('tour-left').textContent = resta >= 60
@@ -234,31 +268,38 @@
       marcaSom();
       medeJanela();
       requestAnimationFrame(() => $('tour').classList.add('on'));
-      TOTAL = ROTEIRO.reduce((s, c) => s + c.duracao_ms, 0) / RAPIDO;
-      inicio = performance.now(); SOM.zera(); somModo = null;
+      DURS = ROTEIRO.map(c => durDe(c) / RAPIDO);
+      TOTAL = DURS.reduce((s, d) => s + d, 0);
+      antes = 0; inicioCena = performance.now(); pausaTotal = 0; pausado = false; alvo = -1;
+      marcaPausa(); SOM.zera(); somModo = null;
       define3D(true, { animar: false, manterCamera: true });
       map.setMaxPitch(PITCH_MAX);
       if (congelado) return;     // enquadramento estático (ferramenta de ajuste das câmeras): sem relógio
       raf = requestAnimationFrame(progresso);
       try {
-        let fim = 0;
-        for (const [i, c] of ROTEIRO.entries()) {
-          const t0 = performance.now(), dur = c.duracao_ms / RAPIDO;
-          cenaAtual = i; fim += dur;
+        let i = 0;
+        while (i < ROTEIRO.length) {
+          const c = ROTEIRO[i], dur = DURS[i];
+          cenaAtual = i; vez++; alvo = -1;
+          antes = DURS.slice(0, i).reduce((s, d) => s + d, 0);
+          inicioCena = performance.now(); pausaTotal = 0;
+          if (pausado) pausaEm = inicioCena;
           $('tour-cap').classList.remove('on');
           aplicaCena(c);
           const rc = c.realce ? realcaDe(c.realce, c.camera.centro, c.camera.zoom) : null;
-          if (rc) realcar(rc.alvo); else realcar(null);
+          if (rc) realcar(rc.alvo); else realcar(null);   // cena sem rio próprio: nenhum rio aceso
           repintar();
           voo(c, i, dur);
           if (c.painel) usaPainel(c, i, dur);
           if (som) som.cena(i, { vazao: rc ? vazaoNorm(rc.vazao) : 0.5 });
           // a legenda troca com a câmera já em voo, como num corte de cinema
-          await espera(450 / RAPIDO);
+          await ate(450 / RAPIDO);
           escreveLegenda(c);
           $('tour-cap').classList.add('on');
           if (som) som.legenda();
-          await espera(t0 + dur - performance.now());
+          await ate(dur);
+          if (!ativo) return;
+          i = alvo >= 0 ? alvo : i + 1;
         }
         cancelAnimationFrame(raf);
         $('tour').classList.add('saindo');
@@ -273,9 +314,11 @@
     function parar(natural = false) {
       if (!ativo) return;
       ativo = false;
+      pausado = false; alvo = -1; vez++;
       cancelAnimationFrame(raf);
       for (const p of pendentes) { clearTimeout(p.id); p.falha(new Parado()); }
       pendentes.clear();
+      lugarTour = null;
       if (som) som.parar(natural);       // com o som do mapa acordado, ele volta ao nível do mapa
       SOM.zera();
       map.stop();
@@ -302,6 +345,38 @@
       setTimeout(() => { if (!ativo) $('tour').hidden = true; }, 900 / RAPIDO + 50);
       if (quemChamou && quemChamou.isConnected && quemChamou !== document.body) { try { quemChamou.focus({ preventScroll: true }); } catch (e) { /* sem foco */ } }
     }
+
+    /* ---- pausa e pulo ----
+       Pausa: a câmera para onde está e o relógio da cena congela; ao seguir, ela retoma a deriva no
+       tempo que sobrou. Pular: a cena acaba agora e a próxima (ou a anterior) voa dali. */
+    const botaoPausa = $('tour-pausa');
+    function marcaPausa() {
+      botaoPausa.textContent = pausado ? (EN ? '▶ play' : '▶ segue') : (EN ? '❚❚ pause' : '❚❚ pausa');
+      botaoPausa.setAttribute('aria-pressed', String(pausado));
+      botaoPausa.setAttribute('aria-label', pausado ? (EN ? 'Resume the tour' : 'Continuar o tour') : (EN ? 'Pause the tour' : 'Pausar o tour'));
+    }
+    function pausa(on = !pausado) {
+      if (!ativo || on === pausado) return;
+      if (on) { pausado = true; pausaEm = performance.now(); map.stop(); }
+      else {
+        pausaTotal += performance.now() - pausaEm; pausado = false;
+        const resto = (DURS[cenaAtual] || 0) - relogio();
+        if (derivaAlvo && resto > 0 && !semMovimento.matches)
+          map.easeTo({ ...derivaAlvo, duration: resto, easing: t => t, essential: true, padding: PAD });
+      }
+      marcaPausa();
+    }
+    function pular(d) {
+      if (!ativo) return;
+      if (pausado) { pausaTotal += performance.now() - pausaEm; pausado = false; marcaPausa(); }
+      // → vai à próxima (depois da última, o tour acaba); ← nos primeiros 2 s da cena volta uma, depois
+      // recomeça a atual, como num tocador de música. Toques antes de a cena trocar se somam
+      const base = alvo >= 0 ? alvo : cenaAtual;
+      if (d > 0) alvo = Math.min(ROTEIRO.length, base + 1);
+      else alvo = alvo >= 0 || relogio() < 2000 / RAPIDO ? Math.max(0, base - 1) : base;
+      map.stop();
+    }
+    botaoPausa.addEventListener('click', () => pausa());
 
     /* ---- som: botão, preferência em localStorage ---- */
     const botaoSom = $('tour-som');
@@ -331,14 +406,21 @@
     }
     function marcaSomConvite() {
       $('tour-convite-sub').textContent = som && som.ligado()
-        ? (EN ? '♪ 3 minutes, with sound: turn the volume up' : '♪ 3 minutos, com som: ligue o volume')
-        : (EN ? '3 minutes, no sound (you turned it off before)' : '3 minutos, sem som (você o desligou antes)');
+        ? (EN ? '♪ 2 minutes, with sound: turn the volume up' : '♪ 2 minutos, com som: ligue o volume')
+        : (EN ? '2 minutes, no sound (you turned it off before)' : '2 minutos, sem som (você o desligou antes)');
     }
     convite.addEventListener('click', e => {
       if (e.target.closest('button')) iniciar(); else fechaConvite();   // fora do botão: fica só o mapa
     });
-    // Esc é do tour: para o passeio ou fecha o convite, e não chega às gavetas e painéis
+    // Esc é do tour: para o passeio ou fecha o convite, e não chega às gavetas e painéis; ← → e espaço,
+    // com o tour andando, também (senão moveriam o mapa por baixo)
     document.addEventListener('keydown', e => {
+      if (ativo && (e.key === 'ArrowRight' || e.key === 'ArrowLeft' ||
+          (e.key === ' ' && !(e.target && e.target.closest && e.target.closest('button, input'))))) {
+        e.stopPropagation(); e.preventDefault();
+        if (e.key === ' ') pausa(); else pular(e.key === 'ArrowRight' ? 1 : -1);
+        return;
+      }
       if (e.key !== 'Escape') return;
       if (ativo) { e.stopPropagation(); e.preventDefault(); parar(false); }
       else if (!convite.hidden) { e.stopPropagation(); fechaConvite(); }
@@ -376,7 +458,7 @@
         $('tour-cap').lang = 'en';
         const b = $('tour-convite').querySelector('button span');
         b.firstChild.textContent = 'Press to start';
-        $('tour-convite').setAttribute('aria-label', '3-minute tour');
+        $('tour-convite').setAttribute('aria-label', '2-minute tour');
         $('tour-parar').setAttribute('aria-label', 'Stop the tour and return to the map');
       }
       if (q0.get('tour') !== '1' && !EN) return;
@@ -388,7 +470,8 @@
       convida();
     }
 
-    return { iniciar, parar, ativo: () => ativo, cena: () => cenaAtual, aoRedimensionar, entrada,
+    return { iniciar, parar, ativo: () => ativo, cena: () => cenaAtual, pausa, pular, pausado: () => pausado,
+             duracoes: () => DURS.map(d => d * RAPIDO), aoRedimensionar, entrada,
              total: () => ROTEIRO.length, mostra, rapido: RAPIDO, acha: acharRio, realcaDe };
   })();
   window.tour = TOUR;

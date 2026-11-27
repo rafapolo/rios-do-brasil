@@ -216,7 +216,8 @@ export function copiaSondada(): string {
     "    relevo: () => ({ ativo: REL.ativo, exag: REL.exag, elev: REL.elev, zMax: REL.zMax, tem: TEM_RELEVO }),\n" +
     "    ligaRelevo: () => ligaRelevo(), desligaRelevo: () => desligaRelevo(),\n" +
     "    altEm: (lon, lat) => altLonLat(lon, lat), altMundo: (lon, lat) => altEm(projX(lon), merc(lat)),\n" +
-    "    fino: () => ({ on: !!FINO.atlas, z: FINO.z, x0: FINO.x0, y0: FINO.y0, ver: FINO.ver }) };\n";
+    "    fino: () => ({ on: !!FINO.atlas, z: FINO.z, x0: FINO.x0, y0: FINO.y0, ver: FINO.ver }),\n" +
+    "    realce: () => realce, lugar: () => lugarTour };\n";
   const destino = join(mkdtempSync(join(tmpdir(), "rios-")), "index.html");
   writeFileSync(destino, s.replace(ancora, sonda + ancora), "utf8");
   return urlDe(destino);

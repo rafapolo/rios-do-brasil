@@ -1,7 +1,6 @@
 [
   {
     "id": "brasil",
-    "duracao_ms": 10000,
     "modo": "vazao",
     "camadas": [
       "fluxo"
@@ -21,11 +20,11 @@
     "frase_en": "No river on Earth carries as much water: the Amazon alone pours 198,000 m³/s into the sea, almost five times the Congo, the second largest. That is 85% of the water reaching Brazil's coast.",
     "fonte": "ANA — Base Hidrográfica e séries de vazão",
     "fonte_en": "ANA — Hydrographic Base and flow series",
-    "realce": "Rio Amazonas"
+    "realce": "Rio Amazonas",
+    "sem_selo": true
   },
   {
-    "id": "modos",
-    "duracao_ms": 27000,
+    "id": "como-ler",
     "modo": "vazao",
     "camadas": [
       "fluxo"
@@ -39,211 +38,16 @@
       "pitch": 0,
       "bearing": 0
     },
-    "kicker": "Seis modos",
-    "kicker_en": "Six modes",
-    "frase": "O modo troca o que a cor mede. Um por um:",
-    "frase_en": "The mode changes what the color measures. One by one:",
+    "kicker": "Como ler",
+    "kicker_en": "How to read it",
+    "frase": "O modo troca o que a cor mede; as chaves ligam camadas por cima. Cada cena a seguir diz, acima do título, o modo e as camadas que usa.",
+    "frase_en": "The mode changes what the color measures; the switches add layers on top. Each scene ahead names, above its title, the mode and layers it uses.",
     "fonte": "Rios do Brasil",
     "fonte_en": "Rios do Brasil",
-    "realce": "Rio Amazonas",
-    "painel_inicio_ms": 2500,
-    "painel": [
-      {
-        "acao": "modo:vazao",
-        "kicker": "Modo Vazão",
-        "kicker_en": "Flow mode",
-        "frase": "A cor e a espessura seguem a vazão média: medida onde há estação, estimada no resto da rede.",
-        "frase_en": "Color and width follow the mean flow: measured where there is a gauge, estimated across the rest of the network."
-      },
-      {
-        "acao": "modo:esgoto",
-        "kicker": "Modo Esgoto",
-        "kicker_en": "Sewage mode",
-        "frase": "Quanto da água do rio é esgoto licenciado, somado rio acima. A cor desbota rio abaixo, conforme a água dilui.",
-        "frase_en": "How much of the river's water is permitted sewage, added up from upstream. The color fades downstream as the water dilutes it."
-      },
-      {
-        "acao": "modo:industria",
-        "kicker": "Modo Indústria",
-        "kicker_en": "Industry mode",
-        "frase": "A mesma conta, para efluente industrial, de mineração e de termelétrica.",
-        "frase_en": "The same math, for industrial, mining and thermal power plant effluent."
-      },
-      {
-        "acao": "modo:outorga",
-        "kicker": "Modo Outorga",
-        "kicker_en": "Permits mode",
-        "frase": "Quanto do rio já está prometido em licença de retirada. Em 2.558 trechos, a licença iguala ou passa a vazão.",
-        "frase_en": "How much of the river is already promised in withdrawal permits. In 2,558 reaches, permits match or exceed the flow."
-      },
-      {
-        "acao": "modo:tendencia",
-        "kicker": "Modo Tendência",
-        "kicker_en": "Trend mode",
-        "frase": "Se a vazão sobe ou cai, em % por década, nas estações que passam nos testes, estendida aos rios que elas medem.",
-        "frase_en": "Whether flow is rising or falling, in % per decade, at the stations that pass the tests, extended to the rivers they gauge."
-      },
-      {
-        "acao": "modo:livre",
-        "kicker": "Modo Rio livre",
-        "kicker_en": "Free river mode",
-        "frase": "Cada barragem corta a rede; a cor diz o tamanho do pedaço de rio que segue ligado sem muro no caminho.",
-        "frase_en": "Every dam cuts the network; the color shows how big a piece of river stays connected with no wall in the way."
-      }
-    ]
-  },
-  {
-    "id": "camadas",
-    "duracao_ms": 27000,
-    "modo": "vazao",
-    "camadas": [
-      "fluxo"
-    ],
-    "camera": {
-      "centro": [
-        -46.5,
-        -22.5
-      ],
-      "zoom": 5.6,
-      "pitch": 30,
-      "bearing": 0
-    },
-    "kicker": "As camadas",
-    "kicker_en": "The layers",
-    "frase": "As chaves ligam e desligam camadas por cima da cor.",
-    "frase_en": "The switches turn layers on and off over the color.",
-    "fonte": "Rios do Brasil",
-    "fonte_en": "Rios do Brasil",
-    "painel_inicio_ms": 2500,
-    "painel": [
-      {
-        "acao": "camada:estacoes",
-        "desfaz": true,
-        "kicker": "Estações",
-        "kicker_en": "Stations",
-        "frase": "1.851 estações fluviométricas da ANA com série longa, cada uma com o regime mês a mês.",
-        "frase_en": "1,851 ANA river gauging stations with long records, each with its month-by-month regime."
-      },
-      {
-        "acao": "camada:reservatorios",
-        "desfaz": true,
-        "kicker": "Reservatórios",
-        "kicker_en": "Reservoirs",
-        "frase": "168 reservatórios do sistema elétrico, com 22 anos de operação diária.",
-        "frase_en": "168 power-grid reservoirs, with 22 years of daily operation."
-      },
-      {
-        "acao": "camada:etes",
-        "desfaz": true,
-        "kicker": "Tratamento de esgoto",
-        "kicker_en": "Sewage treatment",
-        "frase": "As estações de tratamento de esgoto do Atlas Esgotos da ANA.",
-        "frase_en": "The sewage treatment plants from ANA's Sewage Atlas."
-      },
-      {
-        "acao": "camada:fluxo",
-        "desfaz": true,
-        "kicker": "Fluxo animado",
-        "kicker_en": "Animated flow",
-        "frase": "As partículas correm no sentido real da água. Desligado, sobra o mapa parado.",
-        "frase_en": "The particles run in the water's real direction. Turned off, the map stands still."
-      },
-      {
-        "acao": "camada:3d",
-        "desfaz": true,
-        "kicker": "Vista 3D",
-        "kicker_en": "3D view",
-        "frase": "Inclina e gira o mapa, com o relevo por baixo. Desligada, a vista volta a ser de cima.",
-        "frase_en": "Tilts and turns the map, with the terrain underneath. Turned off, the view goes back to top-down."
-      },
-      {
-        "acao": "camada:satelite",
-        "desfaz": true,
-        "kicker": "Imagem de satélite",
-        "kicker_en": "Satellite image",
-        "frase": "O mosaico de 2016 por baixo da rede, para conferir no chão o que o mapa diz.",
-        "frase_en": "The 2016 mosaic under the network, to check on the ground what the map says."
-      }
-    ]
-  },
-  {
-    "id": "pao-de-acucar",
-    "duracao_ms": 11000,
-    "modo": "vazao",
-    "camadas": [
-      "fluxo",
-      "satelite"
-    ],
-    "camera": {
-      "centro": [
-        -43.163,
-        -22.938
-      ],
-      "zoom": 13,
-      "pitch": 60,
-      "bearing": -15
-    },
-    "kicker": "3D com satélite",
-    "kicker_en": "3D with satellite",
-    "frase": "As duas juntas, de perto: o Pão de Açúcar e a entrada da Baía de Guanabara, no Rio de Janeiro.",
-    "frase_en": "Both together, up close: Sugarloaf Mountain and the mouth of Guanabara Bay, in Rio de Janeiro.",
-    "fonte": "EOxCloudless 2016 (Sentinel-2) e relevo SRTM",
-    "fonte_en": "EOxCloudless 2016 (Sentinel-2) and SRTM terrain"
-  },
-  {
-    "id": "velho-chico",
-    "duracao_ms": 9000,
-    "modo": "vazao",
-    "camadas": [
-      "fluxo",
-      "estacoes"
-    ],
-    "camera": {
-      "centro": [
-        -39.0,
-        -10.2
-      ],
-      "zoom": 5.6,
-      "pitch": 35,
-      "bearing": -20
-    },
-    "kicker": "Velho Chico, 1%",
-    "kicker_en": "Velho Chico, 1%",
-    "frase": "O São Francisco chega ao mar com 1,6 mil m³/s: cem vezes menos água que o Amazonas, num rio que sustenta o Nordeste.",
-    "frase_en": "The São Francisco reaches the sea with 1,600 m³/s: a hundred times less water than the Amazon, in a river that sustains the Northeast.",
-    "fonte": "ANA — estações fluviométricas",
-    "fonte_en": "ANA — river gauging stations",
-    "realce": "Rio São Francisco"
-  },
-  {
-    "id": "sobradinho",
-    "duracao_ms": 10000,
-    "modo": "vazao",
-    "camadas": [
-      "fluxo",
-      "reservatorios",
-      "satelite"
-    ],
-    "camera": {
-      "centro": [
-        -40.83,
-        -9.42
-      ],
-      "zoom": 7.4,
-      "pitch": 50,
-      "bearing": 30
-    },
-    "kicker": "Lago quase vazio",
-    "kicker_en": "A nearly empty lake",
-    "frase": "Entre 2015 e 2018, Sobradinho passou 364 dias com menos de 10% do volume útil. A água solta ao rio caiu de 2 mil para 677 m³/s.",
-    "frase_en": "Between 2015 and 2018, Sobradinho spent 364 days below 10% of its usable volume. The water released to the river fell from 2,000 to 677 m³/s.",
-    "fonte": "ANA — Sistema de Acompanhamento de Reservatórios",
-    "fonte_en": "ANA — Reservoir Monitoring System",
-    "realce": "Sobradinho"
+    "sem_selo": true
   },
   {
     "id": "amazonia-livre",
-    "duracao_ms": 9000,
     "modo": "livre",
     "camadas": [
       "fluxo"
@@ -267,7 +71,6 @@
   },
   {
     "id": "paranapanema",
-    "duracao_ms": 10000,
     "modo": "livre",
     "camadas": [
       "fluxo"
@@ -283,39 +86,67 @@
     },
     "kicker": "Rio em degraus",
     "kicker_en": "A river in steps",
-    "frase": "O Paranapanema tem 11 usinas hidrelétricas em cerca de 900 km: uma barragem a cada 80 km, o rio picado em reservatórios.",
-    "frase_en": "The Paranapanema has 11 hydroelectric plants in about 900 km: one dam every 80 km, the river chopped into reservoirs.",
+    "frase": "O Paranapanema tem 11 usinas hidrelétricas em cerca de 900 km: uma barragem a cada 80 km.",
+    "frase_en": "The Paranapanema has 11 hydroelectric plants in about 900 km: one dam every 80 km.",
     "fonte": "Aneel (SIGA) e ANA (SNISB)",
     "fonte_en": "Aneel (SIGA) and ANA (SNISB)",
     "realce": "Rio Paranapanema"
   },
   {
-    "id": "piranhas-acu",
-    "duracao_ms": 10000,
-    "modo": "outorga",
+    "id": "pao-de-acucar",
+    "modo": "vazao",
     "camadas": [
-      "fluxo"
+      "fluxo",
+      "satelite"
     ],
     "camera": {
       "centro": [
-        -37.4,
-        -6.2
+        -43.163,
+        -22.938
       ],
-      "zoom": 7.6,
-      "pitch": 45,
-      "bearing": -30
+      "zoom": 13,
+      "pitch": 60,
+      "bearing": -15
     },
-    "kicker": "Mais licença que rio",
-    "kicker_en": "More permits than river",
-    "frase": "No Piranhas-Açu (RN), as licenças de captação somam 38 m³/s, 2,2 vezes a vazão média do rio: 17 m³/s.",
-    "frase_en": "On the Piranhas-Açu (RN), water withdrawal permits add up to 38 m³/s, 2.2 times the river's mean flow: 17 m³/s.",
-    "fonte": "ANA — outorgas (SNIRH)",
-    "fonte_en": "ANA — water use permits (SNIRH)",
-    "realce": "Rio Piranhas ou Açu"
+    "kicker": "3D com satélite",
+    "kicker_en": "3D with satellite",
+    "frase": "As duas juntas, de perto: o Pão de Açúcar e a entrada da Baía de Guanabara, no Rio de Janeiro.",
+    "frase_en": "Both together, up close: Sugarloaf Mountain and the mouth of Guanabara Bay, in Rio de Janeiro.",
+    "fonte": "EOxCloudless 2016 (Sentinel-2) e relevo SRTM",
+    "fonte_en": "EOxCloudless 2016 (Sentinel-2) and SRTM terrain"
+  },
+  {
+    "id": "velho-chico",
+    "modo": "vazao",
+    "camadas": [
+      "fluxo",
+      "reservatorios",
+      "satelite"
+    ],
+    "camera": {
+      "centro": [
+        -39.2,
+        -9.9
+      ],
+      "zoom": 6.4,
+      "pitch": 40,
+      "bearing": -15
+    },
+    "kicker": "Velho Chico, 1%",
+    "kicker_en": "Velho Chico, 1%",
+    "frase": "O São Francisco chega ao mar com 1,6 mil m³/s, cem vezes menos que o Amazonas. Entre 2015 e 2018, o lago de Sobradinho passou 364 dias com menos de 10% do volume útil.",
+    "frase_en": "The São Francisco reaches the sea with 1,600 m³/s, a hundred times less than the Amazon. Between 2015 and 2018, the Sobradinho reservoir spent 364 days below 10% of its usable volume.",
+    "fonte": "ANA — estações fluviométricas e Sistema de Acompanhamento de Reservatórios",
+    "fonte_en": "ANA — river gauging stations and Reservoir Monitoring System",
+    "realce": "Rio São Francisco",
+    "lugar": {
+      "nome": "Sobradinho",
+      "lon": -40.83,
+      "lat": -9.42
+    }
   },
   {
     "id": "taperoa",
-    "duracao_ms": 9000,
     "modo": "vazao",
     "camadas": [
       "fluxo",
@@ -339,8 +170,30 @@
     "realce": "Rio Taperoá"
   },
   {
+    "id": "piranhas-acu",
+    "modo": "outorga",
+    "camadas": [
+      "fluxo"
+    ],
+    "camera": {
+      "centro": [
+        -37.4,
+        -6.2
+      ],
+      "zoom": 7.6,
+      "pitch": 45,
+      "bearing": -30
+    },
+    "kicker": "Mais licença que rio",
+    "kicker_en": "More permits than river",
+    "frase": "No Piranhas-Açu (RN), as licenças de captação somam 38 m³/s, 2,2 vezes a vazão média do rio. Não é caso único: em 2.558 trechos, a licença de retirada já iguala ou passa a água que corre.",
+    "frase_en": "On the Piranhas-Açu (RN), withdrawal permits add up to 38 m³/s, 2.2 times the river's mean flow. It is not alone: in 2,558 river reaches, permits already match or exceed the water that flows.",
+    "fonte": "ANA — outorgas (SNIRH) e rede hidrográfica",
+    "fonte_en": "ANA — water use permits (SNIRH) and river network",
+    "realce": "Rio Piranhas ou Açu"
+  },
+  {
     "id": "oeste-bahia",
-    "duracao_ms": 10000,
     "modo": "tendencia",
     "camadas": [
       "fluxo",
@@ -365,7 +218,6 @@
   },
   {
     "id": "pantanal",
-    "duracao_ms": 9000,
     "modo": "vazao",
     "camadas": [
       "fluxo",
@@ -390,7 +242,6 @@
   },
   {
     "id": "tiete",
-    "duracao_ms": 10000,
     "modo": "esgoto",
     "camadas": [
       "fluxo",
@@ -414,101 +265,32 @@
     "realce": "Rio Tietê"
   },
   {
-    "id": "tiete-prata",
-    "duracao_ms": 10000,
+    "id": "prata",
     "modo": "esgoto",
     "camadas": [
       "fluxo",
-      "etes"
+      "satelite"
     ],
     "camera": {
       "centro": [
-        -54.5,
-        -26.5
+        -57.9,
+        -34.9
       ],
-      "zoom": 4.6,
+      "zoom": 6.8,
       "pitch": 35,
       "bearing": 0
     },
-    "kicker": "Rio abaixo, até a Argentina",
-    "kicker_en": "Downstream, all the way to Argentina",
-    "frase": "O esgoto de São Paulo não fica em São Paulo: o Tietê deságua no Paraná, que entra na Argentina. Lá, o esgoto licenciado da bacia ainda soma cerca de 86 m³/s, o dobro do que vimos em Barueri.",
-    "frase_en": "São Paulo's sewage doesn't stay in São Paulo: the Tietê flows into the Paraná, which enters Argentina. There, the basin's permitted sewage still adds up to about 86 m³/s, twice what we saw at Barueri.",
+    "kicker": "Até a torneira de Buenos Aires",
+    "kicker_en": "All the way to Buenos Aires' taps",
+    "frase": "O esgoto de São Paulo desce o Tietê e o Paraná até a Argentina, onde o licenciado da bacia ainda soma cerca de 86 m³/s. O Paraná termina no Rio da Prata, de onde Buenos Aires tira a água da torneira. Será que o Milei está bebendo?",
+    "frase_en": "São Paulo's sewage flows down the Tietê and the Paraná into Argentina, where the basin's permitted sewage still adds up to about 86 m³/s. The Paraná ends in the Río de la Plata, where Buenos Aires gets its tap water. Is Milei drinking it?",
     "fonte": "ANA — outorgas e rede hidrográfica",
     "fonte_en": "ANA — permits and river network",
-    "realce": "Rio Paraná"
-  },
-  {
-    "id": "milei",
-    "duracao_ms": 9000,
-    "modo": "esgoto",
-    "camadas": [
-      "fluxo"
-    ],
-    "camera": {
-      "centro": [
-        -59.9,
-        -29.9
-      ],
-      "zoom": 6.8,
-      "pitch": 45,
-      "bearing": -15
-    },
-    "kicker": "Pergunta séria",
-    "kicker_en": "A serious question",
-    "frase": "O Paraná termina no Rio da Prata, de onde Buenos Aires tira a água da torneira. Diluído uma parte em 200, mas está lá. Será que o Milei está bebendo?",
-    "frase_en": "The Paraná ends in the Río de la Plata, where Buenos Aires gets its tap water. Diluted one part in 200, but it's there. Is Milei drinking it?",
-    "fonte": "ANA — outorgas e rede hidrográfica",
-    "fonte_en": "ANA — permits and river network",
-    "realce": "Rio Paraná"
-  },
-  {
-    "id": "acre-perda",
-    "duracao_ms": 8000,
-    "modo": "vazao",
-    "camadas": [
-      "fluxo"
-    ],
-    "camera": {
-      "centro": [
-        -68.5,
-        -9.4
-      ],
-      "zoom": 6.0,
-      "pitch": 30,
-      "bearing": 0
-    },
-    "kicker": "Água que não chega",
-    "kicker_en": "Water that never arrives",
-    "frase": "No município típico do Acre, 78 de cada 100 litros tratados se perdem antes da torneira. Em São Paulo, cerca de 24.",
-    "frase_en": "In the typical town in Acre, 78 of every 100 liters of treated water are lost before the tap. In São Paulo, about 24.",
-    "fonte": "SNIS, 2022",
-    "fonte_en": "SNIS, 2022",
-    "realce": "Rio Acre"
-  },
-  {
-    "id": "sintese",
-    "duracao_ms": 10000,
-    "modo": "outorga",
-    "camadas": [
-      "fluxo",
-      "estacoes",
-      "reservatorios"
-    ],
-    "camera": {
-      "centro": [
-        -53,
-        -13.5
-      ],
-      "zoom": 3.7,
-      "pitch": 55,
-      "bearing": -20
-    },
-    "kicker": "Quanto sobra de rio",
-    "kicker_en": "How much river is left",
-    "frase": "São 462.539 trechos de rio. Em 2.558, a licença de retirada já iguala ou passa a água que corre.",
-    "frase_en": "There are 462,539 river reaches. In 2,558 of them, withdrawal permits already match or exceed the water that flows.",
-    "fonte": "ANA — rede hidrográfica e outorgas",
-    "fonte_en": "ANA — river network and permits"
+    "realce": "Rio Paraná",
+    "lugar": {
+      "nome": "Buenos Aires",
+      "lon": -58.38,
+      "lat": -34.6
+    }
   }
 ]

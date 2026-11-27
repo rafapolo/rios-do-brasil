@@ -160,7 +160,12 @@ Todos os JSON intermediários são gitignored. Os HTML gerados são versionados 
   conferidos no banco (`design/tour.md`): só as câmeras (centro, zoom, pitch, bearing) se ajustam**, olhando
   prints (`window.tour.mostra(i)` põe a cena i parada, sem relógio). Os zooms são de desktop 1280 × 800 (janela livre
   de 1280 × 544 entre as faixas) e o tour desconta o que falta em tela menor. O fluxo animado é ligado em todas as
-  cenas, menos durante a de camadas, que liga e desliga cada chave. Um passo do `painel` pode ser objeto `{ acao, kicker, frase, kicker_en, frase_en, desfaz }`, com legenda própria. O `SomRio` troca de timbre a cada modo (`TIMBRES`, `modo()`). **O som também toca fora do tour** (como no
+  cenas, menos durante a de camadas, que liga e desliga cada chave. Um passo do `painel` pode ser objeto `{ acao, kicker, frase, kicker_en, frase_en, desfaz }`, com legenda própria. **O tempo de cada cena sai da frase** (`durDe`: 1,5 s + 55 ms por caractere na língua da
+  legenda, entre 7 e 16 s; `duracao_ms` fixa à mão, `extra_ms` soma): frase nova muda a duração sozinha, e o teste trava o
+  total em ≤ 2 min. → e ← pulam de cena (toques seguidos se somam; ← depois de 2 s recomeça a cena), espaço ou `#tour-pausa`
+  pausam o relógio da cena (`relogio()`, `ate()`) e a câmera. O selo (`#tour-selo`, `seloDe`) diz o modo e as camadas da
+  cena (`sem_selo` desliga). `lugar: { nome, lon, lat }` desenha anel e nome no canvas de cima (`lugarTour`). Cena sem
+  `realce` apaga o rio da cena anterior. O `SomRio` troca de timbre a cada modo (`TIMBRES`, `modo()`). **O som também toca fora do tour** (como no
   cantography): `pipeline/som_mapa.js` (marcador `/*__SOMMAPA__*/`, dentro da IIFE, antes do tour) mede velocidade,
   proximidade de rio e região (a bacia do trecho mais perto do centro, `baciaIdx`) com `SOM.medir()`, que o tour também usa,
   e só roda enquanto o mapa se mexe. O `SomRio.mapa()` nasce no primeiro clique, toque ou tecla (menos Esc; a roda

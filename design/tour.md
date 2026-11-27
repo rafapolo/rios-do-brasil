@@ -89,3 +89,13 @@ Roteiro agora com 17 cenas, 198 s. A cena `paineis` virou duas cenas narradas: c
 - **`tiete-prata`** (frase nova): ~86 m³/s = 0,49% × 17.510 m³/s, como na seção 12 acima. "O dobro de Barueri": 86 / 40,7 = 2,1 (seção 10). A fração continua sendo da bacia inteira, e a frase diz "o esgoto licenciado da bacia".
 - **`milei`**: "uma parte em 200" = 0,49% arredondado (1/204). Que Buenos Aires tira água para abastecimento do Rio da Prata é fato conhecido (as estações de tratamento da AySA captam ali), mas não foi conferido no banco: está fora dos dados do projeto. A pergunta é piada, não afirmação.
 - **`brasil`** (frase nova, 2026-11-12): "nenhum rio do mundo leva tanta água" e "quase cinco vezes o Congo" vêm de fora do banco. A vazão média do Congo na foz é ~41 mil m³/s na literatura (o segundo do mundo), e 198.403 / 41.000 = 4,8. O Amazonas publicado na foz é ~209 mil m³/s; o do mapa (198 mil) é o da seção 1. Sai a frase "cada traço é um rio; a espessura, a vazão", que a cena dos modos agora explica.
+
+## Cenas de 2026-11-27: 1:51, por atos, tempo pela frase
+Roteiro agora com 12 cenas, ~111 s em português e ~118 s em inglês: o tempo de cada cena sai do tamanho da frase na língua da legenda (`durDe` no `tour.js`: 1,5 s + 55 ms por caractere, entre 7 e 16 s), não mais do `duracao_ms`. Nenhum número novo; só cortes e fusões de frases já conferidas acima.
+- **Saem** `modos` e `camadas` (54 s): cada modo e cada camada já aparece na cena que o usa, e o selo acima do título (`Modo Esgoto · Satélite`) diz quais são. Fica de fora só o modo Indústria. Entra **`como-ler`**, sem número e **sem realce**: o Amazonas aceso da abertura ficava na tela durante os 27 s dos modos.
+- **Sai** `acre-perda`: a perda na distribuição é dado do `series.html`, não do mapa.
+- **`velho-chico`** junta as seções 2 e 3: cai "a água solta ao rio caiu de 2 mil para 677 m³/s" e "num rio que sustenta o Nordeste". Câmera entre o lago e a foz, com Sobradinho marcado (`lugar`).
+- **`paranapanema`** perde "o rio picado em reservatórios" (a imagem diz).
+- **`piranhas-acu`** absorve a `sintese`: 2.558 trechos com licença ≥ vazão (seção 12). Cai o "17 m³/s", que a razão 2,2 já carrega.
+- **`prata`** junta `tiete-prata` e `milei`: cai "uma parte em 200" e "o dobro de Barueri". A câmera enquadra o Rio da Prata inteiro, com a Argentina e o Uruguai, e marca Buenos Aires (`lugar`: anel e nome no canvas de cima, porque o mapa não tem rótulo de cidade).
+- Ordem geográfica (Amazonas → Paranapanema → Rio → São Francisco → semiárido → Oeste da Bahia → Pantanal → Tietê → Prata), que encurta os voos.
