@@ -45,6 +45,14 @@ if (S / "barragens.json").exists():
     pagina = pagina.replace("/*__BARRAGENS__*/", embutir("barragens.json"))
 else:
     print("  barragens.json ausente — mapa sai sem a camada de barragens")
+# As camadas de infraestrutura também são opcionais: sem o mineracao.json (baixa_mineracao.py +
+# mineracao.py) ou o planejadas.json (baixa_planejadas.py + planejadas.py) o interruptor some.
+for marcador, arq, aviso in (("/*__MINERACAO__*/", "mineracao.json", "barragens de mineração"),
+                             ("/*__PLANEJADAS__*/", "planejadas.json", "hidrelétricas planejadas")):
+    if (S / arq).exists():
+        pagina = pagina.replace(marcador, embutir(arq))
+    else:
+        print(f"  {arq} ausente — mapa sai sem a camada de {aviso}")
 # Idem para a tendência: sem ela a ficha da estação perde a linha de %/década e
 # o modo "Tendência" some do cartão "O que ver", junto com a faixa dele.
 if (S / "tendencia_mapa.json").exists():
