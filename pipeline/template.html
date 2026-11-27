@@ -1428,8 +1428,11 @@
   /* Os dados vão embutidos em gzip+base64 e são descomprimidos aqui. O ganho é
      modesto — o varint da geometria já deixou os bytes com pouca redundância —
      mas tira ~2 MB da página e mantém o arquivo pequeno no repositório. */
+  /* Cada blob é lido uma vez só: o texto base64 sai do DOM logo depois (o `dados` sozinho tem 16 MB,
+     que a aba guardaria até fechar). */
   async function descomprime(id) {
-    const b64 = document.getElementById(id).textContent.trim();
+    const el = document.getElementById(id), b64 = el.textContent.trim();
+    el.textContent = '';
     const s = atob(b64);
     const bin = new Uint8Array(s.length);
     for (let i = 0; i < s.length; i++) bin[i] = s.charCodeAt(i);
@@ -2159,7 +2162,8 @@
   async function carregaRelevo() {
     if (REL.alt) return REL.alt;
     if (!REL.carga) REL.carga = (async () => {
-      const s = atob(document.getElementById('relevo').textContent.trim());
+      const el = document.getElementById('relevo'), s = atob(el.textContent.trim());
+      el.textContent = '';          // lido uma vez: a grade fica em REL.alt
       const gz = new Uint8Array(s.length);
       for (let i = 0; i < s.length; i++) gz[i] = s.charCodeAt(i);
       const fluxo = new Blob([gz]).stream().pipeThrough(new DecompressionStream('gzip'));
@@ -2209,7 +2213,7 @@
      CPU e GPU nunca discordam. Fora do mosaico vale a grade. */
   const FINO_URL = 'https://elevation-tiles-prod.s3.amazonaws.com/terrarium/';
   const FINO_ZMIN = 10, FINO_ZMAX = 12, FINO_LADO = 8, FINO_PX = 256;
-  const FINO = { cache: new Map(), prontos: new Map(), pool: [], atlas: null, z: 0, x0: 0, y0: 0, ver: 0, gera: 0, sujo: false, tex: null, verTex: -1, gl: null };
+  const FINO = { cache: new Map(), prontos: new Map(), buf: null, sujas: null, atlas: null, z: 0, x0: 0, y0: 0, ver: 0, gera: 0, sujo: false, tex: null, verTex: -1, gl: null };
   function pedeFino(z, x, y) {
     const k = z + '/' + x + '/' + y;
     if (FINO.cache.has(k)) return FINO.cache.get(k);
@@ -2260,8 +2264,8 @@
       } catch (e) { return null; }
     })();
     FINO.cache.set(k, pr);
-    // dois mosaicos de 8 × 8 e uma folga: o tour visitava 260 ladrilhos e guardava todos (65 MB)
-    if (FINO.cache.size > 160) {
+    // um mosaico de 8 × 8 e uma folga de 8: o tour visitava 260 ladrilhos e guardava todos (65 MB)
+    if (FINO.cache.size > 72) {
       const velho = FINO.cache.keys().next().value;
       FINO.cache.delete(velho); FINO.prontos.delete(velho);
     }
@@ -2289,8 +2293,10 @@
     const z = Math.min(FINO_ZMAX, Math.floor(map.getZoom()));
     if (!REL.ativo || z < FINO_ZMIN) {
       if (FINO.atlas) { FINO.atlas = null; FINO.gera++; FINO.ver++; map.triggerRepaint(); }
-      // sem relevo, os mosaicos e os ladrilhos finos não voltam tão cedo (a rede tem cache próprio)
-      if (!REL.ativo) { FINO.pool.length = 0; FINO.cache.clear(); FINO.prontos.clear(); FINO.cx = null; FINO.cru = null; }
+      // longe (zoom < 10) o mosaico de 16 MB não serve: sai, e volta a ser alocado ao reaproximar
+      FINO.buf = null;
+      // sem relevo, os ladrilhos finos não voltam tão cedo (a rede tem cache próprio)
+      if (!REL.ativo) { FINO.cache.clear(); FINO.prontos.clear(); FINO.cx = null; FINO.cru = null; }
       return;
     }
     const c = map.getCenter(), n = 2 ** z, M = FINO_LADO / 2;
@@ -2299,12 +2305,25 @@
     if (FINO.atlas && FINO.z === z && FINO.x0 === x0 && FINO.y0 === y0) return;
     if (emMovimento && FINO.atlas && FINO.z === z &&
         Math.abs(cx - FINO.x0 - M) <= 1 && Math.abs(cy - FINO.y0 - M) <= 1) return;
-    const velho = FINO.atlas && FINO.z === z ? { A: FINO.atlas, x0: FINO.x0, y0: FINO.y0 } : null;
+    const velho = FINO.atlas && FINO.z === z ? { x0: FINO.x0, y0: FINO.y0 } : null;
     const L = FINO_LADO * FINO_PX;
-    /* dois mosaicos de 16 MB que se revezam: um Float32Array novo a cada recentrada (várias por voo)
-       ficava esperando o coletor, fora do heap do JS */
-    const livre = FINO.pool.find(a => a !== (velho && velho.A)) || (FINO.pool.push(new Float32Array(L * L)), FINO.pool[FINO.pool.length - 1]);
-    Object.assign(FINO, { z, x0, y0, atlas: livre });
+    /* um mosaico só, de 16 MB, deslocado no lugar: um segundo buffer custava outros 16 MB vivos com o
+       relevo ligado. `copyWithin` aceita sobreposição; a ordem das linhas garante que a linha de
+       origem ainda não foi sobrescrita (de cima para baixo quando a origem está abaixo, e vice-versa) */
+    const A = FINO.buf || (FINO.buf = new Float32Array(L * L));
+    if (velho) {
+      const dx = x0 - velho.x0, dy = y0 - velho.y0, w = (FINO_LADO - Math.abs(dx)) * FINO_PX;
+      if (w > 0 && Math.abs(dy) < FINO_LADO) {
+        const lin = (FINO_LADO - Math.abs(dy)) * FINO_PX, de0 = Math.max(0, dx) * FINO_PX, para0 = Math.max(0, -dx) * FINO_PX;
+        for (let k = 0; k < lin; k++) {
+          const r = dy >= 0 ? k : lin - 1 - k;                  // linha de destino, dentro da faixa comum
+          const rd = r + Math.max(0, -dy) * FINO_PX, ro = rd + dy * FINO_PX;
+          A.copyWithin(rd * L + para0, ro * L + de0, ro * L + de0 + w);
+        }
+      }
+    }
+    Object.assign(FINO, { z, x0, y0, atlas: A });
+    FINO.sujas = null;                    // o mosaico inteiro mudou: a próxima subida é inteira
     const vez = ++FINO.gera;
     FINO.ver++;
     for (let j = 0; j < FINO_LADO; j++) for (let i = 0; i < FINO_LADO; i++) {
@@ -2312,16 +2331,13 @@
       const pronto = FINO.prontos.get(k);
       if (pronto) { poeNoMosaico(i, j, pronto); continue; }
       const vi = velho ? x0 + i - velho.x0 : -1, vj = velho ? y0 + j - velho.y0 : -1;
-      if (vi >= 0 && vj >= 0 && vi < FINO_LADO && vj < FINO_LADO) {
-        // a casa já estava no mosaico velho (a grade reamostrada, ou o fino que chegou)
-        for (let r = 0; r < FINO_PX; r++) {
-          const de = (vj * FINO_PX + r) * L + vi * FINO_PX;
-          FINO.atlas.set(velho.A.subarray(de, de + FINO_PX), (j * FINO_PX + r) * L + i * FINO_PX);
-        }
-      } else poeNoMosaico(i, j, null);
+      // a casa que já estava no mosaico velho (a grade reamostrada, ou o fino que chegou) já foi deslocada
+      if (!(vi >= 0 && vj >= 0 && vi < FINO_LADO && vj < FINO_LADO)) poeNoMosaico(i, j, null);
       pedeFino(z, x0 + i, y0 + j).then(h => {
         if (!h || vez !== FINO.gera || !FINO.atlas) return;
         poeNoMosaico(i, j, h);
+        // só este ladrilho sobe à GPU (256 kB), a menos que uma subida inteira já esteja pendente
+        if (FINO.sujas) FINO.sujas.add(j * FINO_LADO + i);
         // as chegadas se juntam: uma subida da textura por quadro, não uma por ladrilho
         if (!FINO.sujo) { FINO.sujo = true; requestAnimationFrame(() => { FINO.ver++; FINO.sujo = false; map.triggerRepaint(); }); }
       });
@@ -2438,7 +2454,10 @@
       const dem = { type: 'raster-dem', tiles: ['relevo://{z}/{x}/{y}'], tileSize: LADO_DEM,
                     encoding: 'terrarium', maxzoom: FINO_ZMAX };
       map.addSource('relevo', dem);
-      map.addSource('relevo-sombra', { ...dem });
+      /* o sombreamento um nível mais grosso (ladrilho de 512 px de tela): é um degradê suave, e assim
+         pede 4× menos ladrilhos. No tour, as duas fontes geravam ~940 ladrilhos (PNG, decodificação,
+         altitude e textura cada um), o lixo que mais segurava memória na aba */
+      map.addSource('relevo-sombra', { ...dem, tileSize: LADO_DEM * 2 });
       // logo acima da terra: por baixo do satélite, do véu e da rede
       map.addLayer({ id: 'sombra', type: 'hillshade', source: 'relevo-sombra', paint: corSombra() },
                    map.getLayer('sat') ? 'sat' : 'veu-sat');
@@ -2865,14 +2884,23 @@ float zDe(vec2 p) {
   return (h * uAltK.x - uAltK.y) * cosh(2. * PI * (.5 - p.y)) / ${C_TERRA.toFixed(1)};
 }`;
   const UNIF_ALT = ['uAlt', 'uAltCaixa', 'uAltK', 'uAltF', 'uFinoCaixa'];
+  /* Sobe uma textura de altitude em faixas de ~1 MB. O Chrome dimensiona o buffer de transferência
+     da GPU pelo maior envio: a grade (10 MB) e o mosaico (16 MB) de uma vez o deixavam em ~70 MB na
+     aba, e mais o mesmo mapeado, enquanto o relevo estivesse ligado. */
+  function sobeEmFaixas(gl, w, h, dados) {
+    const faixa = Math.max(1, Math.floor(262144 / w));
+    for (let y = 0; y < h; y += faixa)
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, w, Math.min(faixa, h - y), gl.RED, gl.FLOAT, dados, y * w);
+  }
   function criaTexAlt(gl, fino) {
     const m = RELEVO_META, t = gl.createTexture(), L = FINO_LADO * FINO_PX;
     gl.bindTexture(gl.TEXTURE_2D, t);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-    if (fino) gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, L, L, 0, gl.RED, gl.FLOAT, FINO.atlas);
-    else gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, m.nlon, m.nlat, 0, gl.RED, gl.FLOAT, REL.alt);
+    const w = fino ? L : m.nlon, h = fino ? L : m.nlat;
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.R16F, w, h);
+    sobeEmFaixas(gl, w, h, fino ? FINO.atlas : REL.alt);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
@@ -2897,9 +2925,21 @@ float zDe(vec2 p) {
         gl.bindTexture(gl.TEXTURE_2D, FINO.tex);
         gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
         gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, L, L, gl.RED, gl.FLOAT, FINO.atlas);
+        if (FINO.sujas) {
+          /* só os ladrilhos que chegaram desde a última subida: 16 MB a cada ladrilho enchiam os
+             buffers de transferência da GPU (48 MB medidos na aba). A linha do mosaico é L; o contexto
+             é da biblioteca, então o UNPACK_ROW_LENGTH volta a 0 logo depois */
+          gl.pixelStorei(gl.UNPACK_ROW_LENGTH, L);
+          for (const s of FINO.sujas) {
+            const i = s % FINO_LADO, j = (s / FINO_LADO) | 0;
+            gl.texSubImage2D(gl.TEXTURE_2D, 0, i * FINO_PX, j * FINO_PX, FINO_PX, FINO_PX, gl.RED, gl.FLOAT,
+                             FINO.atlas, j * FINO_PX * L + i * FINO_PX);
+          }
+          gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0);
+        } else sobeEmFaixas(gl, L, L, FINO.atlas);
       } else FINO.tex = criaTexAlt(gl, true);
       FINO.verTex = FINO.ver; FINO.gl = gl;
+      FINO.sujas = new Set();             // daqui em diante, só o que chegar
     }
     gl.activeTexture(gl.TEXTURE3);
     gl.bindTexture(gl.TEXTURE_2D, fino ? FINO.tex : null);
@@ -3043,7 +3083,13 @@ void main() {
       for (const n of ['aA', 'aB', 'aIa', 'aIb', 'aCa', 'aCb', 'aQ']) this.a[n] = gl.getAttribLocation(p, n);
       this.bufV = gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER, this.bufV);
-      gl.bufferData(gl.ARRAY_BUFFER, montaVertices(), gl.STATIC_DRAW);   // 42 MB, e o array de JS vai embora
+      {
+        // 42 MB, e o array de JS vai embora. Sobe em faixas de 1 MB, pelo mesmo motivo das texturas de
+        // altitude (sobeEmFaixas): um envio único deixava o buffer de transferência da GPU do tamanho dele
+        const v = montaVertices(), F = 262144;
+        gl.bufferData(gl.ARRAY_BUFFER, v.byteLength, gl.STATIC_DRAW);
+        for (let o = 0; o < v.length; o += F) gl.bufferSubData(gl.ARRAY_BUFFER, o * v.BYTES_PER_ELEMENT, v, o, Math.min(F, v.length - o));
+      }
       this.bufRealce = gl.createBuffer();
       this.nRealce = 0; this.realceGL = null;
       this.bufQ = gl.createBuffer();
@@ -3560,7 +3606,7 @@ void main() {
     if (preciso <= GP.cap) return;
     const cap = Math.max(preciso, GP.cap * 2, 4096);
     for (const k of ['cx', 'cy', 'cu', 'nx', 'ny']) {
-      const novo = new Float64Array(cap);
+      const novo = new Float32Array(cap);     // px de tela: Float32 sobra, e são cinco vetores
       if (GP[k]) novo.set(GP[k].subarray(0, GP.n));
       GP[k] = novo;
     }

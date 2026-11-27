@@ -239,6 +239,25 @@ Todos os JSON intermediários são gitignored. Os HTML gerados são versionados 
 - `font-variant-numeric: tabular-nums` em tudo que é número; JetBrains Mono embutida em base64
   (`pipeline/fonte_mono.txt`).
 
+## Memória da aba (medida em 2026-11-27)
+
+Teto combinado: **650 MB de footprint da aba** (coluna MEM do `top`, o mesmo número do Monitor de
+Atividade; o RSS do `ps` conta memória da GPU mapeada e mente para cima). Parada a aba usa ~340 MB; o
+tour inteiro chegava a 4 GB e hoje fica em 617–664 MB em três rodadas em série (headless, 1280 × 800).
+O processo da GPU é outra conta (1,4–2 GB no tour) e não está no teto. Três lições:
+
+- **Quase tudo era lixo à espera do coletor, não dado vivo**: com GC forçado a cada segundo o pico era
+  ~540. Objeto com lado JS pequeno e lado nativo grande (Path2D, ImageBitmap, ArrayBuffer novo por
+  quadro) não dispara o coletor. Por isso o fluxo usa `Rastro` (caminho reaproveitado) e não
+  `new Path2D()` por quadro, o mosaico fino é um buffer só deslocado no lugar, o `pedeFino` fecha o
+  bitmap e o PNG do terreno sai numa alocação só. Não reintroduza alocação por quadro no desenho.
+- **O buffer de transferência da GPU cresce até o maior envio único**: textura e buffer grandes sobem
+  em faixas de ~1 MB (`sobeEmFaixas`, o buffer de vértices), e o mosaico só manda o ladrilho que chegou.
+- **Medir exige rodadas em série**: em paralelo o pico muda ±45 MB só pela disputa de CPU. Para decidir
+  entre variações, contar ladrilhos de relevo gerados (`ladrilhoDem`) é determinístico; a memória não.
+  Testado e descartado: cache de ladrilhos menor (refazer gera mais lixo), 1 worker, nível do terreno
+  por zoom (só −10% de ladrilhos).
+
 ## Armadilhas da fonte
 
 - **A ANA esvaziou** o repo `anagovbr/hidro-dados-estacoes-convencionais` em dez/2025. Um zip de
