@@ -116,15 +116,16 @@ describe("tour", () => {
       selos: [...window.__v.selos], realceSemRio: [...window.__v.realceSemRio] })`);
     expect(v.cenas.length, "todas as cenas passaram").toBe(v.total);
     expect(v.total).toBe(12);
-    expect(v.legendas, "uma legenda por cena").toBeGreaterThanOrEqual(12);
+    expect(v.legendas, "uma legenda por cena, mais as seis dos modos").toBeGreaterThanOrEqual(18);
     expect(v.hudFora, "fora das cenas de painel a hud some").toEqual(["hidden"]);
     expect(v.fluxo, "o fluxo animado fica ligado em todas as cenas").toEqual(["true"]);
-    expect(v.timbres.sort(), "o som troca de timbre com cada modo").toEqual(["esgoto", "livre", "outorga", "tendencia", "vazao"]);
+    expect(v.timbres.sort(), "o som troca de timbre com cada modo").toEqual(["esgoto", "industria", "livre", "outorga", "tendencia", "vazao"]);
     expect(v.realceSemRio, "cena sem rio no roteiro não deixa rio aceso").toEqual([-1]);
     // o selo: nenhum na abertura e no "como ler"; nas histórias, o modo e as camadas
     expect(v.selos).toContain("1:");
     expect(v.selos).toContain("11:Modo Esgoto · Satélite");
-    expect(v.selos).toContain("5:Modo Vazão · Reservatórios · Satélite");
+    expect(v.selos).toContain("4:Modo Vazão · Reservatórios · Satélite");
+    expect(v.selos).toContain("7:Modo Tendência · Estações");
     expect(v.d3, "a vista 3D liga com o tour").toEqual(["true"]);
     expect(v.tinta, "partículas do fluxo no canvas durante o tour").toBeGreaterThan(10);
     await pg.waitForTimeout(500);
@@ -198,7 +199,7 @@ describe("tour", () => {
     await pg.click("#btTour");
     await espera(pg, `window.tour.ativo()`, 5000);
     const total = await roda<number>(pg, `() => window.tour.duracoes().reduce((a, b) => a + b, 0)`);
-    expect(total, "o tour cabe em 2 minutos").toBeLessThanOrEqual(120_000);
+    expect(total, "o tour fica perto de 2 minutos").toBeLessThanOrEqual(135_000);
     expect(total).toBeGreaterThan(90_000);
     await pg.keyboard.press("ArrowRight");
     await espera(pg, `window.tour.cena() === 1`, 3000);
@@ -219,7 +220,7 @@ describe("tour", () => {
     expect(c1[0]).toBeCloseTo(c0[0], 3);
     await pg.click("#tour-pausa");                 // o botão também segue
     expect(await roda(pg, `() => window.tour.pausado()`)).toBe(false);
-    await espera(pg, `window.tour.cena() === 2`, 10_000);
+    await espera(pg, `window.tour.cena() === 2`, 20_000);   // a cena 1 (seis modos) tem 25 s
     // a última cena aponta Buenos Aires (o mapa não tem rótulo de cidade)
     for (let k = 0; k < 9; k++) await pg.keyboard.press("ArrowRight");
     await espera(pg, `window.tour.cena() === 11`, 3000);
@@ -315,9 +316,9 @@ describe("tour", () => {
     expect(await pg.locator("#tour-convite").isVisible()).toBe(false);
     expect(await roda(pg, `() => window.__audios`)).toBe(0);
     await pg.click("#btTour");
-    await espera(pg, `window.tour.cena() >= 5`);
+    await espera(pg, `window.tour.cena() >= 4`);
     await pg.waitForTimeout(150);
-    // a câmera já está na cena (a 5 é a do São Francisco: inclinação 40), sem animação a caminho
+    // a câmera já está na cena (a 4 é a do São Francisco: inclinação 40), sem animação a caminho
     const c = await roda<any>(pg, `() => { const m = window.__testes.map; return { z: m.getZoom(), p: m.getPitch(), mov: m.isMoving() }; }`);
     expect(c.p).toBeCloseTo(40, 0);
     expect(c.mov, "com movimento reduzido não há voo").toBe(false);

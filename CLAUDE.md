@@ -165,7 +165,9 @@ Todos os JSON intermediários são gitignored. Os HTML gerados são versionados 
   total em ≤ 2 min. → e ← pulam de cena (toques seguidos se somam; ← depois de 2 s recomeça a cena), espaço ou `#tour-pausa`
   pausam o relógio da cena (`relogio()`, `ate()`) e a câmera. O selo (`#tour-selo`, `seloDe`) diz o modo e as camadas da
   cena (`sem_selo` desliga). `lugar: { nome, lon, lat }` desenha anel e nome no canvas de cima (`lugarTour`). Cena sem
-  `realce` apaga o rio da cena anterior. O `SomRio` troca de timbre a cada modo (`TIMBRES`, `modo()`). **O som também toca fora do tour** (como no
+  `realce` apaga o rio da cena anterior. `painel_oculto: true` faz os passos do `painel` trocarem modo e camada sem abrir a hud (a cena
+  `modos`), no relógio da cena. `caminho: { rios, inicio, ms, zoom, pitch }` faz a câmera descer os rios pelo traçado
+  da BHO (`trajeto`, `vooCaminho`: trechos por área de drenagem crescente, alisados), com o satélite só na chegada. O `SomRio` troca de timbre a cada modo (`TIMBRES`, `modo()`). **O som também toca fora do tour** (como no
   cantography): `pipeline/som_mapa.js` (marcador `/*__SOMMAPA__*/`, dentro da IIFE, antes do tour) mede velocidade,
   proximidade de rio e região (a bacia do trecho mais perto do centro, `baciaIdx`) com `SOM.medir()`, que o tour também usa,
   e só roda enquanto o mapa se mexe. O `SomRio.mapa()` nasce no primeiro clique, toque ou tecla (menos Esc; a roda

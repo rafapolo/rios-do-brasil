@@ -99,3 +99,10 @@ Roteiro agora com 12 cenas, ~111 s em português e ~118 s em inglês: o tempo de
 - **`piranhas-acu`** absorve a `sintese`: 2.558 trechos com licença ≥ vazão (seção 12). Cai o "17 m³/s", que a razão 2,2 já carrega.
 - **`prata`** junta `tiete-prata` e `milei`: cai "uma parte em 200" e "o dobro de Barueri". A câmera enquadra o Rio da Prata inteiro, com a Argentina e o Uruguai, e marca Buenos Aires (`lugar`: anel e nome no canvas de cima, porque o mapa não tem rótulo de cidade).
 - Ordem geográfica (Amazonas → Paranapanema → Rio → São Francisco → semiárido → Oeste da Bahia → Pantanal → Tietê → Prata), que encurta os voos.
+
+## Cenas de 2026-11-27 (tarde): seis modos, quatro em cinco caindo, voo pelo rio
+12 cenas, ~130 s. Pedidos de quem assistiu: o "como ler" não explicava os modos sem o painel à vista, o Pão de Açúcar era demonstração e não dado, e o salto do Tietê ao Prata não mostrava o caminho da água.
+- **`modos`** (`painel_oculto`): o mapa troca os seis modos sozinho, sem abrir a hud, com uma frase curta por modo. Sem número; as frases resumem a `NOTA_MODO` como antes.
+- **`tendencia-brasil`** (nova, antes do Oeste da Bahia): 446 estações com tendência comprovada, 359 em queda e 87 em alta. Conferido no `resumo` do `pipeline/tendencia.json` (`ranking` 446, `caindo` 359, `subindo` 87; Mann-Kendall com FDR a 5%, 20 anos e dado até 2015), igual ao README. O modo Tendência do mapa desenha 394 delas (as fora de barragem com trecho na rede); a frase fala das 446 da análise. Descartado por ora: "196 dos 358 rios em queda perdem água sem a chuva cair", do README, porque o `tendencia.json` deste checkout não traz os campos de chuva para conferir.
+- **Sai `pao-de-acucar`.**
+- **`prata`** ganha `caminho`: a câmera desce o Tietê e o Paraná pelo traçado da BHO (trechos em ordem de área de drenagem, alisados) até Buenos Aires, em 11 s; o satélite só entra na chegada.

@@ -24,7 +24,7 @@
     "sem_selo": true
   },
   {
-    "id": "como-ler",
+    "id": "modos",
     "modo": "vazao",
     "camadas": [
       "fluxo"
@@ -38,13 +38,59 @@
       "pitch": 0,
       "bearing": 0
     },
-    "kicker": "Como ler",
-    "kicker_en": "How to read it",
-    "frase": "O modo troca o que a cor mede; as chaves ligam camadas por cima. Cada cena a seguir diz, acima do título, o modo e as camadas que usa.",
-    "frase_en": "The mode changes what the color measures; the switches add layers on top. Each scene ahead names, above its title, the mode and layers it uses.",
+    "kicker": "Seis modos",
+    "kicker_en": "Six modes",
+    "frase": "Nesta plataforma, o mesmo mapa mostra seis coisas, uma por modo:",
+    "frase_en": "On this platform, one map shows six things, one per mode:",
     "fonte": "Rios do Brasil",
     "fonte_en": "Rios do Brasil",
-    "sem_selo": true
+    "sem_selo": true,
+    "painel_oculto": true,
+    "painel_inicio_ms": 3000,
+    "painel": [
+      {
+        "acao": "modo:vazao",
+        "kicker": "Modo Vazão",
+        "kicker_en": "Flow mode",
+        "frase": "A cor mede a água que passa em cada rio.",
+        "frase_en": "Color shows the water running in each river."
+      },
+      {
+        "acao": "modo:esgoto",
+        "kicker": "Modo Esgoto",
+        "kicker_en": "Sewage mode",
+        "frase": "Quanto da água do rio é esgoto licenciado.",
+        "frase_en": "How much of the river's water is permitted sewage."
+      },
+      {
+        "acao": "modo:industria",
+        "kicker": "Modo Indústria",
+        "kicker_en": "Industry mode",
+        "frase": "O mesmo, para indústria, mineração e termelétrica.",
+        "frase_en": "The same, for industry, mining and power plants."
+      },
+      {
+        "acao": "modo:outorga",
+        "kicker": "Modo Outorga",
+        "kicker_en": "Permits mode",
+        "frase": "Quanto do rio já está prometido em licença de retirada.",
+        "frase_en": "How much of the river is already promised in withdrawal permits."
+      },
+      {
+        "acao": "modo:tendencia",
+        "kicker": "Modo Tendência",
+        "kicker_en": "Trend mode",
+        "frase": "Se a vazão medida sobe ou cai, em % por década.",
+        "frase_en": "Whether measured flow rises or falls, in % per decade."
+      },
+      {
+        "acao": "modo:livre",
+        "kicker": "Modo Rio livre",
+        "kicker_en": "Free river mode",
+        "frase": "Quanto rio corre ligado, sem barragem no caminho.",
+        "frase_en": "How much river runs connected, with no dam in the way."
+      }
+    ]
   },
   {
     "id": "amazonia-livre",
@@ -91,29 +137,6 @@
     "fonte": "Aneel (SIGA) e ANA (SNISB)",
     "fonte_en": "Aneel (SIGA) and ANA (SNISB)",
     "realce": "Rio Paranapanema"
-  },
-  {
-    "id": "pao-de-acucar",
-    "modo": "vazao",
-    "camadas": [
-      "fluxo",
-      "satelite"
-    ],
-    "camera": {
-      "centro": [
-        -43.163,
-        -22.938
-      ],
-      "zoom": 13,
-      "pitch": 60,
-      "bearing": -15
-    },
-    "kicker": "3D com satélite",
-    "kicker_en": "3D with satellite",
-    "frase": "As duas juntas, de perto: o Pão de Açúcar e a entrada da Baía de Guanabara, no Rio de Janeiro.",
-    "frase_en": "Both together, up close: Sugarloaf Mountain and the mouth of Guanabara Bay, in Rio de Janeiro.",
-    "fonte": "EOxCloudless 2016 (Sentinel-2) e relevo SRTM",
-    "fonte_en": "EOxCloudless 2016 (Sentinel-2) and SRTM terrain"
   },
   {
     "id": "velho-chico",
@@ -191,6 +214,29 @@
     "fonte": "ANA — outorgas (SNIRH) e rede hidrográfica",
     "fonte_en": "ANA — water use permits (SNIRH) and river network",
     "realce": "Rio Piranhas ou Açu"
+  },
+  {
+    "id": "tendencia-brasil",
+    "modo": "tendencia",
+    "camadas": [
+      "fluxo",
+      "estacoes"
+    ],
+    "camera": {
+      "centro": [
+        -50,
+        -14.5
+      ],
+      "zoom": 3.7,
+      "pitch": 30,
+      "bearing": 0
+    },
+    "kicker": "Quatro em cinco caindo",
+    "kicker_en": "Four in five falling",
+    "frase": "Em 446 estações da ANA, a vazão tem tendência comprovada em décadas de medição: 359 caem, só 87 sobem.",
+    "frase_en": "At 446 ANA gauges, flow shows a proven trend over decades of measurement: 359 are falling, only 87 rising.",
+    "fonte": "ANA — séries históricas; Mann-Kendall com FDR a 5% (series.html)",
+    "fonte_en": "ANA — historical series; Mann-Kendall with 5% FDR (series.html)"
   },
   {
     "id": "oeste-bahia",
@@ -291,6 +337,32 @@
       "nome": "Buenos Aires",
       "lon": -58.38,
       "lat": -34.6
-    }
+    },
+    "caminho": {
+      "rios": [
+        [
+          "Rio Tietê",
+          [
+            -46.9,
+            -23.4
+          ]
+        ],
+        [
+          "Rio Paraná",
+          [
+            -54.5,
+            -26.5
+          ]
+        ]
+      ],
+      "inicio": [
+        -46.9,
+        -23.5
+      ],
+      "ms": 11000,
+      "zoom": 5.6,
+      "pitch": 45
+    },
+    "extra_ms": 3000
   }
 ]

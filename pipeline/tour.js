@@ -30,7 +30,10 @@
     let derivaAlvo = null;
     const relogio = () => ((pausado ? pausaEm : performance.now()) - inicioCena - pausaTotal);
     /* ~18 caracteres por segundo de leitura, mais 1,5 s para o olho achar a frase */
-    const durDe = c => (c.duracao_ms || lim(1500 + txt(c, 'frase').length * 55, 7000, 16000)) + (c.extra_ms || 0);
+    const leitura = c => 1500 + txt(c, 'frase').length * 55;
+    const durDe = c => (c.duracao_ms || (passosDe(c).some(p => p.frase)
+      ? (c.painel_inicio_ms || 0) + passosDe(c).reduce((s, p) => s + Math.max(2600, leitura(p) - 400), 0)
+      : lim(leitura(c), 7000, 16000))) + (c.extra_ms || 0);
     /* até o relógio da cena chegar a `ms`, ou alguém pular de cena */
     async function ate(ms) {
       const v = vez;
@@ -127,7 +130,86 @@
     /* ---- câmera ---- */
     const camDe = c => ({ center: c.camera.centro, zoom: c.camera.zoom + dzTela(), pitch: c.camera.pitch,
                           bearing: c.camera.bearing, padding: PAD });
+    /* ---- voo pelo rio ----
+       `caminho: { rios: [[nome, centro], ...], inicio: [lon, lat], ms, zoom, pitch }`: a câmera desce os
+       rios na ordem, pelo traçado da BHO. Os trechos de cada rio vão rio abaixo pela área de drenagem
+       (que só cresce para jusante), a partir do trecho mais perto de `inicio` (ou do fim do rio anterior);
+       os centros viram uma linha alisada, percorrida no relógio da cena (a pausa a congela). */
+    function trajeto(c) {
+      if (c._traj !== undefined) return c._traj;
+      const pts = [];
+      let ref = c.caminho.inicio;
+      for (const [nome, centro] of c.caminho.rios) {
+        const r = acharRio(nome, centro, 4);
+        if (!r) continue;
+        const ts = [...trechosDoRio(r.i)], rx = projX(ref[0]), ry = merc(ref[1]);
+        const meio = t => [(bbox[t * 4] + bbox[t * 4 + 2]) / 2, (bbox[t * 4 + 1] + bbox[t * 4 + 3]) / 2];
+        let t0 = -1, d0 = Infinity;
+        for (const t of ts) { const [x, y] = meio(t), d = Math.hypot(x - rx, y - ry); if (d < d0) { d0 = d; t0 = t; } }
+        const a0 = areas[t0];
+        for (const t of ts.filter(t => areas[t] >= a0).sort((a, b) => areas[a] - areas[b])) pts.push(meio(t));
+        const u = pts[pts.length - 1];
+        ref = [u[0] * 360 - 180, latDeY(u[1])];
+      }
+      if (pts.length < 2) return (c._traj = null);
+      // reamostra por comprimento e alisa: os centros de trecho ziguezagueiam entre margens e braços
+      const acc = [0];
+      for (let k = 1; k < pts.length; k++) acc.push(acc[k - 1] + Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]));
+      const L = acc[acc.length - 1], K = 240, cru = [];
+      for (let k = 0, j = 0; k <= K; k++) {
+        const d = L * k / K;
+        while (j < acc.length - 2 && acc[j + 1] < d) j++;
+        const f = (d - acc[j]) / ((acc[j + 1] - acc[j]) || 1);
+        cru.push([pts[j][0] + (pts[j + 1][0] - pts[j][0]) * f, pts[j][1] + (pts[j + 1][1] - pts[j][1]) * f]);
+      }
+      const R = 10, liso = cru.map((_, k) => {
+        let x = 0, y = 0, n = 0;
+        for (let m = Math.max(0, k - R); m <= Math.min(K, k + R); m++) { x += cru[m][0]; y += cru[m][1]; n++; }
+        return [x / n, y / n];
+      });
+      return (c._traj = liso);
+    }
+    const noTrajeto = (T, s) => {
+      const f = lim(s, 0, 1) * (T.length - 1), k = Math.min(T.length - 2, Math.floor(f)), r = f - k;
+      return [T[k][0] + (T[k + 1][0] - T[k][0]) * r, T[k][1] + (T[k + 1][1] - T[k][1]) * r];
+    };
+    const suave = (a, b, x) => { const u = lim((x - a) / (b - a), 0, 1); return u * u * (3 - 2 * u); };
+    function vooCaminho(c, i, dur) {
+      const T = trajeto(c), fim = camDe(c);
+      fim.zoom = lim(fim.zoom, map.getMinZoom(), map.getMaxZoom());
+      derivaAlvo = null;
+      if (!T || semMovimento.matches) { map.jumpTo(fim); return; }
+      const v = vez, ida = (c.caminho.ms || 9000) / RAPIDO;
+      const z0 = map.getZoom(), p0 = map.getPitch(), b0 = map.getBearing();
+      const zm = c.caminho.zoom + dzTela(), pm = c.caminho.pitch ?? 45;
+      const fx = projX(fim.center[0]), fy = merc(fim.center[1]);
+      let rumo = b0, satPosto = false;
+      const quadro = () => {
+        if (!ativo || v !== vez || alvo >= 0) return;
+        const u = lim(relogio() / ida, 0, 1);
+        if (!pausado) {
+          const s = suave(0, 1, u), [x, y] = noTrajeto(T, s), [xa, ya] = noTrajeto(T, s + 0.05);
+          // olha rio abaixo: o rumo segue a direção do trajeto, devagar
+          const alvoRumo = Math.atan2(xa - x, -(ya - y)) * 180 / Math.PI;
+          rumo += ((((alvoRumo - rumo) % 360) + 540) % 360 - 180) * 0.04;
+          const w = suave(0.82, 1, u);    // no fim, entrega à câmera da cena
+          if (u > 0.7 && !satPosto && (c.camadas || []).includes('satelite')) { satPosto = true; defineCamada(CAMADAS.satelite, true); }
+          const cx = x + (fx - x) * w, cy = y + (fy - y) * w;
+          const b = rumo + ((((fim.bearing - rumo) % 360) + 540) % 360 - 180) * w;
+          const z = (1 - u) * (1 - u) * z0 + 2 * u * (1 - u) * zm + u * u * fim.zoom;
+          const pt = (p0 + (pm - p0) * suave(0, 0.15, u)) * (1 - w) + fim.pitch * w;
+          map.jumpTo({ center: [cx * 360 - 180, latDeY(cy)], zoom: z, bearing: b, pitch: pt, padding: PAD });
+        }
+        if (u < 1) { requestAnimationFrame(quadro); return; }
+        // chegou: a mesma deriva lenta das outras cenas, até o fim
+        derivaAlvo = { bearing: fim.bearing + 8, zoom: fim.zoom + 0.14, center: fim.center, pitch: fim.pitch };
+        map.easeTo({ ...derivaAlvo, duration: Math.max(0, dur - relogio()), easing: t => t, essential: true, padding: PAD });
+      };
+      requestAnimationFrame(quadro);
+    }
+
     function voo(c, i, dur) {
+      if (c.caminho) { vooCaminho(c, i, dur); return; }
       const alvo = camDe(c);
       alvo.zoom = lim(alvo.zoom, map.getMinZoom(), map.getMaxZoom());
       if (semMovimento.matches) { map.jumpTo(alvo); return; }
@@ -164,7 +246,7 @@
       const passos = passosDe(c), n = passos.length;
       const narrado = passos.some(p => p.frase), ini = (c.painel_inicio_ms || 0) / RAPIDO;
       const quando = k => narrado ? ini + (dur - ini) * k / n : dur * (k + 1) / (n + 1) - 300 / RAPIDO;
-      const vivo = () => ativo && cenaAtual === i;
+      const v0 = vez, vivo = () => ativo && v0 === vez && alvo < 0;
       const aperta = async (b, ms) => {
         b.classList.add('tour-toque');
         await espera(ms / RAPIDO);
@@ -174,8 +256,15 @@
       };
       passos.forEach((p, k) => {
         const [tipo, v] = p.acao.split(':');
-        espera(quando(k)).then(async () => {
+        ate(quando(k)).then(async () => {
           if (!vivo()) return;
+          if (c.painel_oculto) {
+            // sem a hud: o mapa troca sozinho e a legenda explica (o painel inteiro não cabe na tela do tour)
+            if (tipo === 'modo') aplicaModo(v); else defineCamada(ALVO_PAINEL.camada(v).id, !p.desfaz);
+            repintar();
+            if (p.frase) { escreveLegenda({ ...c, ...p }); $('tour-cap').classList.add('on'); if (som) som.legenda(); }
+            return;
+          }
           if (ehCelular()) abrirPainel(tipo === 'modo' ? 'modo' : 'camadas');
           const b = ALVO_PAINEL[tipo](v);
           if (!b) return;
@@ -198,8 +287,9 @@
       lugarTour = c.lugar || null;
       if (modo !== c.modo && botoesModo.some(b => b.isConnected && b.dataset.modo === c.modo)) aplicaModo(c.modo);
       // só depois do modo: ele mesmo apaga ou acende Estações e Reservatórios
-      painelAberto(!!c.painel);
-      const quer = new Set((c.camadas || []).map(n => CAMADAS[n]));
+      painelAberto(!!c.painel && !c.painel_oculto);
+      // no voo pelo rio o satélite só entra na chegada: em viagem ele carregaria aos pedaços
+      const quer = new Set((c.camadas || []).filter(n => !(c.caminho && n === 'satelite')).map(n => CAMADAS[n]));
       for (const id of Object.values(CAMADAS)) defineCamada(id, quer.has(id));
     }
 
