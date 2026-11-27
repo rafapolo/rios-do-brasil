@@ -6,6 +6,19 @@ name: Aciona o deploy no rodado
 on:
   push:
     branches: [main]
+    # o rodado publica o repo inteiro menos estes (ver "Remove arquivos não-públicos do
+    # rios-do-brasil" em rafapolo/rodado/.github/workflows/pages.yml): push só neles não muda o site
+    paths-ignore:
+      - 'pipeline/**'
+      - 'README.md'
+      - 'screenshot.png'
+      - '.gitignore'
+      - '.github/**'
+
+# pushes em sequência: só o último precisa avisar, ele leva o sha mais novo
+concurrency:
+  group: roda-${{ github.ref_name }}
+  cancel-in-progress: true
 
 jobs:
   dispatch:

@@ -6,6 +6,16 @@ name: Publica no GitHub Pages
 on:
   push:
     branches: [main]
+    # só o que vai ao ar (ver "Separa o que vai ao ar"): um push de pipeline/, testes/
+    # ou docs não gasta runner nem reenvia os 19 MB do index.html
+    paths:
+      - 'index.html'
+      - 'series.html'
+      - 'screenshot.png'
+      - 'og.jpg'
+      - 'favicon.svg'
+      - 'tour/**'
+      - '.github/workflows/publica-pages.yml'
   workflow_dispatch:
 
 permissions:
@@ -13,33 +23,44 @@ permissions:
   pages: write
   id-token: write
 
-# Um deploy por vez, sem cancelar o que já está no ar.
+# Um deploy por ramo; o push novo cancela o que ainda está na fila ou subindo,
+# em vez de publicar uma versão velha antes da nova.
 concurrency:
-  group: pages
-  cancel-in-progress: false
+  group: pages-${{ github.ref_name }}
+  cancel-in-progress: true
 
 jobs:
+  # um job só: um segundo esperaria outro runner só para publicar
   deploy:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
+      # só os arquivos publicados, sem o pipeline/ nem a história: o checkout raso
+      # e esparso não baixa os JSON e a MapLibre do pipeline
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            index.html
+            series.html
+            screenshot.png
+            og.jpg
+            favicon.svg
+            tour
+          sparse-checkout-cone-mode: false
 
       - name: Separa o que vai ao ar
         run: |
           mkdir -p site
-          cp index.html site/
-          cp series.html site/
-          cp screenshot.png site/
-          cp og.jpg favicon.svg site/
+          cp index.html series.html screenshot.png og.jpg favicon.svg site/
           cp -r tour site/
 
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: site
+          retention-days: 3
 
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5

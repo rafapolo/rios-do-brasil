@@ -362,6 +362,9 @@ Todos os JSON intermediários são gitignored. Os HTML gerados são versionados 
 
 ## Publicação
 
-`.github/workflows/publica-pages.yml` copia `index.html`, `series.html` e `screenshot.png` para
-o GitHub Pages — sem build. `publica-roda.yml` dispara um `repository_dispatch` para
-`rafapolo/rodado`, que reconstrói `/analises/rios-do-brasil/`.
+`.github/workflows/publica-pages.yml` copia `index.html`, `series.html`, `screenshot.png`, `og.jpg`,
+`favicon.svg` e `tour/` para o GitHub Pages — sem build, num job só, com checkout esparso, e só dispara
+quando um desses muda (`paths:`); um push novo cancela o deploy anterior. Arquivo novo no site entra nas três listas do
+workflow. `publica-roda.yml` dispara um `repository_dispatch` para
+`rafapolo/rodado`, que reconstrói `/analises/rios-do-brasil/`. O `paths-ignore` dele espelha o que o rodado apaga antes de publicar
+(`pipeline/`, `README.md`, `screenshot.png`, `.gitignore`, `.github/`): mudou a lista lá, mude aqui.
