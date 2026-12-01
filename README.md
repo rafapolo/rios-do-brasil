@@ -26,8 +26,9 @@ ela vem pronta na topologia da base da ANA.
   quando enche, quando seca e a razão entre os extremos
 - **168 reservatórios** do Sistema Interligado Nacional, com 22 anos de operação diária:
   quanto passou pelas turbinas, quanto foi vertido, quanto chegou de montante
-- **Seis modos de cor**: vazão, esgoto, efluente industrial, **licença de retirada**,
-  **tendência** e **rio livre**. A licença é quanto de cada rio já está prometido em outorga de captação,
+- **Sete modos de cor**: vazão, esgoto, efluente industrial, **licença de retirada**,
+  **tendência**, **rio livre** e **temperatura da água** (variação em °C/década, 1980–2019, do modelo
+  DynQual — modelo, não medição). A licença é quanto de cada rio já está prometido em outorga de captação,
   somando tudo que foi licenciado rio acima: 95 mil tomadas d'água casadas à rede, 4.451 m³/s,
   e em **2.558 trechos** a licença iguala ou passa a vazão média do próprio rio
 - **A tendência pinta o rio, não o posto.** As 394 estações que passam nos dois testes do

@@ -65,7 +65,7 @@ describe("fluxo animado", () => {
   test("funciona em todos os modos, de longe e de perto", async () => {
     await reinicia(sonda);
     await liga(sonda);
-    for (const modo of ["vazao", "esgoto", "industria", "outorga", "tendencia", "livre"]) {
+    for (const modo of ["vazao", "esgoto", "industria", "outorga", "tendencia", "livre", "temperatura"]) {
       await roda(sonda, `() => window.__testes.aplicaModo('${modo}')`);
       for (const z of [1, 40]) {
         await vai(sonda, z);

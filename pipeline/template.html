@@ -93,6 +93,11 @@
     --seca-3: #8c2d04; --seca-2: #d2560f; --seca-1: #f2a072;
     --neutro: #b9c2c6;
     --enche-1: #9ec5f4; --enche-2: #256abf; --enche-3: #0d366b;
+    /* Temperatura da água: quase todo trecho esquenta, então a escala gasta
+       cinco tons no lado quente e um só no frio. Vermelho e não o laranja da
+       seca, para o modo não parecer a tendência da vazão com outro nome. */
+    --esfria: #3d7cc9;
+    --aquece-1: #fdd8a8; --aquece-2: #fc9a62; --aquece-3: #e8543a; --aquece-4: #b5161f; --aquece-5: #67000d;
     --rede-fria: #ccd6da;
     --sem-dado: #9aa9af;
     /* Fundo dos painéis flutuantes. Precisa ser uma COR, não só o realce
@@ -139,6 +144,8 @@
       --seca-3: #ffb995; --seca-2: #f0824a; --seca-1: #b8501c;
       --neutro: #3a464c;
       --enche-1: #2c5f9e; --enche-2: #5f9ee8; --enche-3: #a9cdf7;
+      --esfria: #5f9ee8;
+      --aquece-1: #5c2416; --aquece-2: #94381f; --aquece-3: #d0552e; --aquece-4: #ff8455; --aquece-5: #ffc6a3;
       --rede-fria: #2b363c;
       --sem-dado: #64757c;
       --vidro:  rgba(16, 22, 26, .90);
@@ -179,6 +186,8 @@
     --seca-3: #ffb995; --seca-2: #f0824a; --seca-1: #b8501c;
     --neutro: #3a464c;
     --enche-1: #2c5f9e; --enche-2: #5f9ee8; --enche-3: #a9cdf7;
+    --esfria: #5f9ee8;
+    --aquece-1: #5c2416; --aquece-2: #94381f; --aquece-3: #d0552e; --aquece-4: #ff8455; --aquece-5: #ffc6a3;
     --rede-fria: #2b363c;
     --sem-dado: #64757c;
     --vidro:  rgba(16, 22, 26, .90);
@@ -1124,6 +1133,15 @@
             <path d="M1.5 12.6q1.6-1.6 3.2 0t3.2 0t3.2 0" stroke-width="0.7"/>
           </svg><span>Tendência</span>
         </button>
+        <!-- Um termômetro: o bulbo cheio e a coluna subindo, que é o que a cor
+             conta — quanto a água esquentou. -->
+        <button class="modo" data-modo="temperatura" aria-pressed="false">
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M6.4 9.6V3.2a1.6 1.6 0 0 1 3.2 0v6.4a2.9 2.9 0 1 1-3.2 0z"/>
+            <circle class="cheio" cx="8" cy="11.9" r="1.3"/>
+            <path d="M8 10.6V5.4"/>
+          </svg><span>Temperatura</span>
+        </button>
         <!-- A onda da vazão cortada por um muro: o que o modo pinta é o
              tamanho do pedaço de rio que sobra entre um corte e outro. -->
         <button class="modo" data-modo="livre" aria-pressed="false">
@@ -1713,6 +1731,12 @@
      média), porque "mais licença do que rio" é o que a camada existe para
      mostrar, e clipar em 100% apagaria justamente isso. */
   const fOut = D.out ? Float32Array.from(varints(D.out, 0, D.out.length), v => v / 10000) : null;
+  /* Temperatura da água, do temperatura_rede.py (modelo DynQual, 1980–2019):
+     tTend em centésimos de °C por década, tMed em décimos de °C mais 1 (0 é
+     "sem dado"), tAmp em décimos de °C. Opcional como as outras camadas. */
+  const tTend = D.tTend ? Int16Array.from(varints(D.tTend, 0, D.tTend.length)) : null;
+  const tMed = D.tMed ? Int16Array.from(varints(D.tMed, 0, D.tMed.length)) : null;
+  const tAmp = D.tAmp ? Int16Array.from(varints(D.tAmp, 0, D.tAmp.length)) : null;
   /* O que cai em cada trecho, por finalidade — não acumulado. É o que o gráfico
      da ficha mostra: as tomadas d'água do próprio rio. Vem em quádruplas
      (salto de trecho, finalidade, nº de outorgas, L/s); trecho -> [[fin, n, m³/s]]. */
@@ -1881,7 +1905,8 @@
 
   const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
   let RAMPA = [], POL = [], OUT = [], TND = [], COR_FLUXO = '', COR_BRILHO = '', COR_UF = '', COR_ACC = '', COR_USINA = '', COR_ETE = '', COR_LEITO = '', COR_TERRA = '', COR_DIVISA = '';
-  let COR_FRIA = '', COR_IND = '', COR_SEM = '', LIV = [], COR_BARR = '', COR_HIDRO = '', COR_MIN = [];
+  let COR_FRIA = '', COR_IND = '', COR_SEM = '', LIV = [], COR_BARR = '', COR_HIDRO = '', COR_MIN = [], TMP = [];
+  const TOKENS_TEMP = ['--esfria', '--neutro', '--aquece-1', '--aquece-2', '--aquece-3', '--aquece-4', '--aquece-5'];
   // A divergente não é uma família de sete tokens numerados como as outras: os
   // dois lados têm nome próprio de propósito, para ninguém escrever --tend-5 e
   // achar que está pedindo "mais intenso" quando está pedindo "outro sinal".
@@ -1892,6 +1917,7 @@
     POL = [0, 1, 2, 3, 4, 5, 6].map(i => css('--pol-' + i));
     OUT = [0, 1, 2, 3, 4, 5, 6].map(i => css('--out-' + i));
     TND = TOKENS_TEND.map(css);
+    TMP = TOKENS_TEMP.map(css);
     COR_FLUXO = css('--fluxo'); COR_BRILHO = css('--fluxo-brilho'); COR_UF = css('--uf-line'); COR_ACC = css('--accent');
     COR_USINA = css('--usina'); COR_LEITO = css('--leito'); COR_ETE = css('--ete');
     COR_TERRA = css('--terra'); COR_DIVISA = css('--divisa');
@@ -1917,6 +1943,12 @@
   const CORTES_TEND = [escTend(1), escTend(0.6), escTend(0.2),
                        -escTend(0.2), -escTend(0.6), -escTend(1)];
   const corTend = p => { let i = 0; while (i < 6 && p >= CORTES_TEND[i]) i++; return TND[i]; };
+  /* A variação da temperatura, em °C por década, em classes de corte fixo pelo
+     mesmo motivo da tendência: o leitor tem que poder dizer a faixa sem a
+     fórmula. ±0,05 é o "estável"; daí para cima, degraus de 0,1. */
+  const CORTES_TEMP = [-0.05, 0.05, 0.15, 0.25, 0.35, 0.45];
+  const classeTemp = v => { let i = 0; while (i < 6 && v >= CORTES_TEMP[i]) i++; return i; };
+  const corTemp = v => TMP[classeTemp(v)];
   const classeLivre = km => { let i = 0; while (i < 4 && km >= LIVRE_CORTES[i]) i++; return i; };
   const largura = (v, z) => (0.35 + 3.4 * Math.pow(t01(v), 2.1)) * (1 + 0.5 * Math.log2(z));
 
@@ -2018,6 +2050,19 @@
       if (comps) KM_TEND += comps[i] / 10;   // comps vem em décimos de km
     }
     ordemTend.sort((a, b) => q[b] - q[a]);
+  }
+  /* A temperatura cobre a rede quase inteira (o modelo tem célula em todo
+     lugar), então a ordem é a da vazão, como na tendência: o teto por quadro
+     come os córregos primeiro e deixa os rios grandes. */
+  let ordemTemp = null, N_TEMP = 0, N_AQUECE = 0;
+  if (tTend && tMed) {
+    ordemTemp = [];
+    for (let i = 0; i < N; i++) {
+      if (!tMed[i]) continue;
+      ordemTemp.push(i);
+      if (!foraBr.has(i)) { N_TEMP++; if (tTend[i] >= 5) N_AQUECE++; }
+    }
+    ordemTemp.sort((a, b) => q[b] - q[a]);
   }
   /* Rio livre, do barragens.py: o tamanho em km do pedaço de rede -- rio e
      afluentes -- que fica conectado a cada trecho depois de cortada a rede em
@@ -2729,7 +2774,7 @@
     const el = document.getElementById('classes');
     // a tendência é a única em classes: a escala dela tem sinal e cai em corte
     // fixo, e o rótulo precisa dizer a direção antes do número
-    el.classList.toggle('cunha', modo !== 'tendencia' && modo !== 'livre');
+    el.classList.toggle('cunha', modo !== 'tendencia' && modo !== 'livre' && modo !== 'temperatura');
     tituloLegenda.textContent = TITULO_LEGENDA[modo] || TITULO_LEGENDA.vazao;
     if (modo === 'vazao') {
       el.innerHTML = barraLog({
@@ -2750,6 +2795,17 @@
         '<div class="classe"><span class="amostra" style="height:4px;background:' +
         corTend(i === 0 ? -99 : i === 6 ? 99 : (CORTES_TEND[i - 1] + CORTES_TEND[i]) / 2) +
         '"></span>' + rot + '</div>').join('');
+      return;
+    }
+    if (modo === 'temperatura') {
+      // do mesmo corTemp() que pinta o canvas, como a tendência
+      const c = v => fmt(v, 2);
+      const rot = ['esfriou', 'estável (±' + c(0.05) + ')', '+' + c(0.05) + ' – ' + c(0.15),
+                   '+' + c(0.15) + ' – ' + c(0.25), '+' + c(0.25) + ' – ' + c(0.35),
+                   '+' + c(0.35) + ' – ' + c(0.45), 'mais de +' + c(0.45)];
+      el.innerHTML = rot.map((r, k) =>
+        '<div class="classe"><span class="amostra" style="height:4px;background:' + TMP[k] +
+        '"></span>' + r + '</div>').join('');
       return;
     }
     if (modo === 'livre') {
@@ -2803,6 +2859,7 @@
     outorga: 'Vazão já licenciada',
     tendencia: 'Tendência da vazão (%/década)',
     livre: 'Rio livre conectado ao trecho',
+    temperatura: 'Variação da temperatura da água (°C/década)',
   };
 
   const NOTA_MODO = {
@@ -2843,6 +2900,17 @@
         fmt(TEND_PISO * 100) + '% da vazão dela. O que fica cinza não tem estação abaixo, ou é ' +
         'fino demais para carregar a medição.' : ''),
   };
+  NOTA_MODO.temperatura = !ordemTemp ? '' :
+    'Quanto a água de cada trecho esquentou ou esfriou entre 1980 e 2019, em °C por década: a ' +
+    'inclinação de Theil-Sen das 40 médias anuais, o mesmo estimador do modo Tendência. ' +
+    fmt(Math.round(100 * N_AQUECE / Math.max(1, N_TEMP))) + '% dos trechos brasileiros esquentaram mais de ' +
+    '0,05 °C por década. É MODELO, não medição: vem do DynQual (Jones et al., 2023, ' +
+    '<a href="https://zenodo.org/records/14673871" target="_blank" rel="noopener">Zenodo</a>, CC-BY-4.0), ' +
+    'que simula a temperatura da água a partir do clima e da vazão numa grade de ~10 km. Nenhuma ' +
+    'base aberta do Brasil publica temperatura medida em escala nacional — a série de qualidade da ' +
+    'ANA pede cadastro e o serviço do SNIRH saiu do ar. Cada trecho fica com a célula vizinha de ' +
+    'vazão mais parecida com a dele, então dois córregos na mesma célula levam o mesmo número. ' +
+    'A ficha de cada trecho traz também a média do período e a amplitude entre o mês mais quente e o mais frio.';
   NOTA_MODO.livre = !LIVRE ? '' :
     'Cada barragem corta a rede; a cor diz o tamanho do pedaço de rio — com todos os ' +
     'afluentes — que fica conectado ao trecho sem muro no caminho. Fica no cinza o pedaço de ' +
@@ -2867,6 +2935,7 @@
     outorga: 'Os rios do Brasil, por licença de retirada',
     tendencia: 'Os rios do Brasil, por tendência da vazão',
     livre: 'Os rios do Brasil, por rio livre de barragem',
+    temperatura: 'Os rios do Brasil, por variação da temperatura da água',
   };
 
   /* ---------- desenho: a rede, em WebGL ----------
@@ -2932,6 +3001,9 @@
           if (!(p <= corteTend)) continue;       // `<=` para que Infinity deixe passar os que enchem
           poe(texCor, i, rgba(corTend(p)), 255);
         }
+      } else if (modo === 'temperatura' && ordemTemp) {
+        // fora do Brasil esmaecido, como no modo vazão
+        for (const i of ordemTemp) if (q[i] >= qmin) poe(texCor, i, rgba(corTemp(tTend[i] / 100)), foraArr[i] ? 110 : 255);
       } else if (modo === 'livre' && ordemLivre) {
         for (const i of ordemLivre) if (q[i] >= qmin) poe(texCor, i, rgba(LIV[classeLivre(LIVRE[i])]), 255);
       } else if (modo === 'esgoto' || modo === 'industria' || modo === 'outorga') {
@@ -4135,6 +4207,7 @@ void main() {
       outorgaHTML(i) +
       outorgasDoRioHTML(i) +
       tendenciaDoTrechoHTML(i) +
+      temperaturaDoTrechoHTML(i) +
       livreDoTrechoHTML(i);
   }
 
@@ -4257,6 +4330,19 @@ void main() {
       '<div class="selo neutro">' + (medidos.has(i)
         ? 'a régua fica neste trecho'
         : 'a régua fica rio abaixo: o número é da bacia, não deste trecho') + '</div>';
+  }
+
+  /* A temperatura do trecho, só no modo dela. O selo diz de onde vem o número
+     porque, sem ele, "27,3 °C" na ficha parece leitura de termômetro. */
+  function temperaturaDoTrechoHTML(i) {
+    if (modo !== 'temperatura' || !tMed || !tMed[i]) return '';
+    const v = tTend[i] / 100;
+    const sinal = v > 0 ? '+' : v < 0 ? '−' : '';
+    return linha('Variação da água', sinal + fmt(Math.abs(v), 2) + ' °C por década') +
+      linha('Em 40 anos', sinal + fmt(Math.abs(v) * 4, 1) + ' °C') +
+      linha('Média 1980–2019', fmt((tMed[i] - 1) / 10, 1) + ' °C') +
+      (tAmp && tAmp[i] ? linha('Mês quente − mês frio', fmt(tAmp[i] / 10, 1) + ' °C') : '') +
+      '<div class="selo neutro">modelo DynQual, célula de ~10 km — não é medição</div>';
   }
 
   const MESES = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
@@ -4889,6 +4975,7 @@ void main() {
     else if (m === 'outorga' && !fOut) b.remove();
     else if (m === 'tendencia' && !TEND_OK.length) { b.remove(); faixaTend.remove(); }
     else if (m === 'livre' && !LIVRE) b.remove();
+    else if (m === 'temperatura' && !ordemTemp) b.remove();
   }
   /* O grid do cartão é de duas colunas: com um número ímpar de modos, o último
      atravessa a linha inteira em vez de deixar um buraco ao lado. */

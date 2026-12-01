@@ -25,3 +25,6 @@ mineracao_bruto.json
 mineracao.json
 planejadas.json
 planejadas_bruto.json
+
+# DynQual (Zenodo 14673871), ~2,5 GB: baixado à mão, ver temperatura_rede.py
+pipeline/dynqual/

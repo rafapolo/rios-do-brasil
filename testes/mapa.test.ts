@@ -122,7 +122,7 @@ describe("legenda em barra log", () => {
   test("o título da legenda muda em cada modo", async () => {
     await reinicia(pg);
     const visto: Record<string, string> = {};
-    for (const m of ["vazao", "esgoto", "industria", "outorga", "tendencia", "livre"]) {
+    for (const m of ["vazao", "esgoto", "industria", "outorga", "tendencia", "livre", "temperatura"]) {
       await pg.click(`.modo[data-modo="${m}"]`);
       await pg.waitForTimeout(300);
       visto[m] = (await pg.textContent("#tituloLegenda")) ?? "";
@@ -134,8 +134,9 @@ describe("legenda em barra log", () => {
       outorga: "Vazão já licenciada",
       tendencia: "Tendência da vazão (%/década)",
       livre: "Rio livre conectado ao trecho",
+      temperatura: "Variação da temperatura da água (°C/década)",
     });
-    expect(new Set(Object.values(visto)).size).toBe(6);
+    expect(new Set(Object.values(visto)).size).toBe(7);
   });
 
   test("cada modo traz o seu próprio eixo, e a tendência segue em classes", async () => {
@@ -351,7 +352,7 @@ describe("ficha", () => {
         if (!d.textContent.trim() || (em && !em.textContent.trim()))
           maus.push(rot + ' div[' + (k + 1) + '] ' + d.className);
       });
-      for (const m of ['vazao', 'esgoto', 'industria', 'outorga']) {
+      for (const m of ['vazao', 'esgoto', 'industria', 'outorga', 'temperatura']) {
         t.aplicaModo(m);
         const passo = Math.max(1, Math.floor(t.N / 1500));
         for (let i = 0; i < t.N; i += passo) { t.fichaTrecho(i); olha('trecho/' + m + '/' + i); }
@@ -372,6 +373,27 @@ describe("ficha", () => {
     /* sem o selo de vazão no fim, a faixa desce um: de 5–12 para 4–11 */
     expect(Math.min(...chaves)).toBeGreaterThanOrEqual(4);
     expect(Math.max(...chaves)).toBeLessThanOrEqual(11);
+  }, LENTO);
+
+  /* Temperatura da água (DynQual): a ficha só fala dela no modo dela, e diz
+     que é modelo — sem o selo, "27 °C" pareceria leitura de termômetro. */
+  test("a ficha do modo temperatura traz a variação e o selo de modelo", async () => {
+    const r = await roda(sonda, `() => {
+      const t = window.__testes, f = document.getElementById('ficha');
+      t.aplicaModo('vazao'); t.fichaTrecho(0);
+      const fora = f.textContent.includes('Variação da água');
+      t.aplicaModo('temperatura');
+      let achou = null;
+      for (let i = 0; i < t.N && !achou; i += 997) { t.fichaTrecho(i); if (f.textContent.includes('Variação da água')) achou = f.textContent; }
+      const classes = document.querySelectorAll('#classes .classe').length;
+      t.aplicaModo('vazao');
+      return { fora, achou, classes };
+    }`) as { fora: boolean; achou: string | null; classes: number };
+    expect(r.fora, "a temperatura vazou para o modo vazão").toBe(false);
+    expect(r.achou).toContain("°C por década");
+    expect(r.achou).toContain("Média 1980–2019");
+    expect(r.achou).toContain("modelo DynQual");
+    expect(r.classes).toBe(7);
   }, LENTO);
 
   /* O gráfico das outorgas do rio: só no modo outorga, só com 5 ou mais, e o
@@ -415,7 +437,7 @@ describe("ficha", () => {
     const r = await roda(sonda, `() => {
       const t = window.__testes, out = {};
       const alvos = [...t.semDado].filter(i => t.fEsg[i] < 0.001 && (!t.fInd || t.fInd[i] < 0.001)).slice(0, 3);
-      for (const m of ['vazao', 'esgoto', 'industria', 'outorga']) {
+      for (const m of ['vazao', 'esgoto', 'industria', 'outorga', 'temperatura']) {
         t.aplicaModo(m);
         out[m] = alvos.map(i => { t.fichaTrecho(i);
           const s = document.querySelector('#ficha .selo.neutro');

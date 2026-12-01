@@ -67,6 +67,7 @@ python3 baixa_topologia.py 1      # só atributos da BHO — usado por tendencia
 python3 tendencia_mapa.py         # %/década por estação, do tendencia.json (opcional)
 python3 tendencia_rede.py         # leva o %/década da estação para os trechos, ~10 s
 python3 bacia_rede.py             # nome da bacia (22 maiores por km) na ficha do trecho, ~10 s
+python3 temperatura_rede.py       # temperatura da água do DynQual (modo Temperatura), ~30 s (opcional)
 python3 baixa_barragens.py        # SNISB + hidrelétricas da Aneel, ~3 min (opcional)
 python3 barragens.py              # modo "Rio livre": corta a rede em cada barragem, ~10 s
 python3 baixa_relevo.py           # ETOPO 2022 60″ para o lake, uma vez (~30 s)
@@ -349,6 +350,14 @@ O processo da GPU é outra conta (1,4–2 GB no tour) e não está no teto. Trê
   menos de 5 km em 65% das barragens (parece outra versão da BHO), então é desempate, não join.
   E `BAR_NU_CAP_TOTAL_RESERV` às vezes vem em m³ e não hm³ (Santo Antônio: 2,3 bilhões): acima
   de 100 mil, divide por 10⁶.
+- **A temperatura da água é modelo, não medição** (`temperatura_rede.py`, modo Temperatura). Vem do
+  DynQual (Jones et al., 2023; Zenodo 14673871, CC-BY-4.0, 5′ ≈ 10 km, 1980–2019), o mesmo que o
+  mapped.earth usa no River Pulse. Os três `.nc` (~2,5 GB) ficam em `pipeline/dynqual/` (gitignored),
+  baixados à mão. A cor é a inclinação de Theil-Sen das 40 médias anuais (°C/década); a ficha traz
+  média e amplitude sazonal. Uma célula de 10 km carrega um rio só, então cada trecho fica com a
+  célula vizinha (3×3) de vazão do DynQual mais parecida com a dele — sem isso o córrego ao lado do
+  Paraná herdaria a temperatura do Paraná. Cobre 462.463 de 462.539 trechos; mediana +0,25 °C/década.
+  Soma ~1,8 MB à página.
 - **O serviço de indicadores de qualidade da água saiu do ar** (`SPR/Indicadores_Qualidade_
   v31072023` → 404 em out/2026), e nada no SNIRH tem os valores medidos no lugar dele. Ver
   `tasks/qualidade-agua.md`.
