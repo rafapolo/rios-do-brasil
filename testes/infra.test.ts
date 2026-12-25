@@ -17,7 +17,7 @@ beforeAll(async () => {
 }, LENTO);
 afterAll(async () => { await fecharTudo(); });
 
-const BOTOES = { btMin: "legMin", btPlan: "legPlan", btUsi: null } as const;
+const BOTOES = { btMin: "legMin", btPlan: "legPlan", btUsi: "legUsi" } as const;
 
 describe("interruptores", () => {
   test("nascem desligados, com a contagem de cada camada", async () => {

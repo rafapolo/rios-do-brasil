@@ -92,11 +92,11 @@ conferência: `processa.py` roda validação cruzada 5-fold contra estações re
 (semiárido caindo, arco de desmatamento subindo). Ao mexer nos números, compare contra o que o
 README afirma — os valores lá são resultado medido, não arredondamento.
 
-**As páginas geradas, sim.** 137 testes em `testes/`, com Bun e Playwright:
+**As páginas geradas, sim.** 148 testes em `testes/`, com Bun e Playwright:
 
 ```bash
 bun install && bun run preparar   # baixa chromium, firefox e webkit (uma vez)
-bun test                          # em série, ~2,5 min, 137 testes nos três motores
+bun test                          # em série, ~2,5 min, 148 testes nos três motores
 bun run test                      # um processo por arquivo, 3 ao mesmo tempo, ~1,5 min (testes/roda.ts)
 ```
 
@@ -339,11 +339,12 @@ O processo da GPU é outra conta (1,4–2 GB no tour) e não está no teto. Trê
   **(d)** Na página, `livre` não é km por trecho: é o número do pedaço mais a tabela `livreKm`
   (sem perda), e `barJus` vem em degraus de `barJusPasso` = 5 km. Mexer em um lado do par
   (`barragens.py` / `template.html`) sem o outro quebra o modo calado.
-- **A camada "em operação" da Aneel traz usina que não existe.** `SPR/Aproveitamento_
-  Hidreletrico_AHE` tem 2.993 empreendimentos, entre eles São Luiz do Tapajós (licença negada
-  em 2016), Marabá e Jamanxim. O que separa é `AHE_NU_POTFISC_KW`, nula em quem não opera:
-  sobram 1.456 (215 UHE, 438 PCH, 803 CGH). Ela também devolve 504 com página de 1.000
-  registros; com 250 passa.
+- **"Em operação" na Aneel não basta.** A fonte das hidrelétricas é o SIGEL
+  (`br_aneel_sigel.usinas_uhe`, `usinas_pch` e `usinas_cgh`), com dois cortes juntos: fase
+  "Operação" e potência fiscalizada. Só a potência deixa passar desativada que ainda a guarda
+  (66 MW). Sobram 1.418 usinas, 110,33 GW. A camada antiga (`SPR/Aproveitamento_
+  Hidreletrico_AHE`) trazia São Luiz do Tapajós (licença negada em 2016), Marabá e Jamanxim, e
+  103 canceladas ou revogadas: não voltar a ela.
 - **O SNISB oscila.** Em 29/10/2026 o `count` foi de 28.902 a 0 e voltou em meia hora, sem
   erro HTTP. O `baixa_barragens.py` recusa contagem zero e página curta. `ING_CD_CURSODAGUA_
   TRECHO`, que estava vazio em agosto, agora vem preenchido — mas só aponta para um curso a

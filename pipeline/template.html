@@ -1212,6 +1212,9 @@
         <span class="rotulo">Hidrelétricas em operação <b id="nUsi"></b></span>
         <span class="switch"></span>
       </button>
+      <div class="leg-camada" id="legUsi" hidden>
+        <span><i style="--c:var(--hidro)"></i>usina em operação: quanto maior o ponto, maior a potência</span>
+      </div>
       <button id="btPlan" class="chave" aria-pressed="false">
         <span class="icone hid">○</span>
         <span class="rotulo">Hidrelétricas planejadas <b id="nPlan"></b></span>
@@ -4820,6 +4823,7 @@ void main() {
   });
   alterna('btUsi', () => mostrarUsi, v => {
     mostrarUsi = v;
+    document.getElementById('legUsi').hidden = !v;
     if (!v && barRealce && modo !== 'livre') { fixado = false; aplicar(null); }
     if (fichaEl.classList.contains('vazia')) fichaVazia();
     repintarFundo();
@@ -4987,7 +4991,7 @@ void main() {
   // nenhum, porque o leitor conclui que não existe ETE no Brasil
   if (!ETES.length) document.getElementById('btEtes').remove();
   // e para as três de infraestrutura: sem o dado, sem interruptor
-  if (!USI.length) document.getElementById('btUsi').remove();
+  if (!USI.length) { document.getElementById('btUsi').remove(); document.getElementById('legUsi').remove(); }
   if (!PLAN.length) { document.getElementById('btPlan').remove(); document.getElementById('legPlan').remove(); }
   if (!MIN.length) { document.getElementById('btMin').remove(); document.getElementById('legMin').remove(); }
 
